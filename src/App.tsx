@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import {
   CheckCircle2,
   LayoutDashboard,
+  Lock,
   LogOut,
   Menu,
   Moon,
@@ -17,6 +18,7 @@ import {
   logoutUser,
   saveLessonProgress,
 } from './lib/api';
+import { getLevelStatusMap, isLessonUnlocked } from './lib/progression';
 import type { Lesson, LessonProgress, User } from './types/qa';
 import { AuthView } from './components/AuthView';
 import { DashboardView } from './components/DashboardView';
@@ -95,6 +97,7 @@ export function App() {
   }
 
   function openLesson(lesson: Lesson) {
+    if (!isLessonUnlocked(lesson, progressMap)) return;
     setSelectedLesson(lesson);
     setActiveTab('lesson');
     setMobileMenuOpen(false);
@@ -121,6 +124,8 @@ export function App() {
 
   const completedCount = LESSONS.filter((l) => progressMap[l.id]?.completed).length;
   const percent = Math.round((completedCount / LESSONS.length) * 100);
+  const levelStatusMap = getLevelStatusMap(progressMap);
+  const activeLesson = levelStatusMap[selectedLesson.level].unlocked ? selectedLesson : LESSONS[0];
 
   const sidebarContent = (
     <div className="flex flex-col h-full">
@@ -162,26 +167,45 @@ export function App() {
       <div className="flex-1 overflow-y-auto p-4 space-y-5">
         {LEVELS.map((level) => {
           const levelLessons = LESSONS.filter((l) => l.level === level.id);
+          const levelStatus = levelStatusMap[level.id];
+          const isUnlocked = levelStatus.unlocked;
           return (
             <div key={level.id} className="space-y-1.5">
-              <p className="px-2 text-[11px] font-extrabold uppercase tracking-wider text-slate-400">
-                {level.badge}
-              </p>
+              <div className="px-2 flex items-center justify-between gap-2">
+                <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">
+                  {level.badge}
+                </p>
+                {!isUnlocked && (
+                  <span className="inline-flex items-center gap-1 text-[10px] font-bold text-slate-400 dark:text-slate-500">
+                    <Lock className="h-3 w-3" /> Bloqueado
+                  </span>
+                )}
+              </div>
               {levelLessons.map((lesson) => {
                 const isDone = Boolean(progressMap[lesson.id]?.completed);
-                const isCurrent = activeTab === 'lesson' && selectedLesson.id === lesson.id;
+                const isCurrent = activeTab === 'lesson' && activeLesson.id === lesson.id;
                 return (
                   <button
                     key={lesson.id}
                     type="button"
+                    disabled={!isUnlocked}
+                    title={
+                      isUnlocked
+                        ? lesson.title
+                        : `Completa ${levelStatus.previousLevel?.badge ?? 'el nivel anterior'} para desbloquear`
+                    }
                     onClick={() => openLesson(lesson)}
-                    className={`w-full text-left px-2.5 py-2 rounded-xl text-xs flex items-center gap-2 transition cursor-pointer ${
-                      isCurrent
-                        ? 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 font-bold border border-indigo-200 dark:border-indigo-800'
-                        : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                    className={`w-full text-left px-2.5 py-2 rounded-xl text-xs flex items-center gap-2 transition ${
+                      !isUnlocked
+                        ? 'text-slate-400 dark:text-slate-600 opacity-60 cursor-not-allowed'
+                        : isCurrent
+                          ? 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 font-bold border border-indigo-200 dark:border-indigo-800 cursor-pointer'
+                          : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer'
                     }`}
                   >
-                    {isDone ? (
+                    {!isUnlocked ? (
+                      <Lock className="h-3.5 w-3.5 text-slate-400 dark:text-slate-600 shrink-0" />
+                    ) : isDone ? (
                       <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" />
                     ) : (
                       <span className="h-4 w-4 rounded-full border border-slate-300 dark:border-slate-600 text-[10px] flex items-center justify-center shrink-0">
@@ -312,8 +336,9 @@ export function App() {
 
           {activeTab === 'lesson' && (
             <LessonView
-              lesson={selectedLesson}
-              progress={progressMap[selectedLesson.id]}
+              lesson={activeLesson}
+              progress={progressMap[activeLesson.id]}
+              progressMap={progressMap}
               onUpdateProgress={handleUpdateProgress}
               onNavigateLesson={openLesson}
               onBackDashboard={() => setActiveTab('dashboard')}

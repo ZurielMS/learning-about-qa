@@ -51,6 +51,8 @@ export interface QuizQuestion {
   options: string[];
   correctIndex: number;
   explanation: string;
+  wrongReasons?: Record<number, string>;
+  improvementTip?: string;
 }
 
 export interface LessonSection {

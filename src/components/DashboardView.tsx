@@ -5,10 +5,12 @@ import {
   FlaskConical,
   Flame,
   GraduationCap,
+  Lock,
   PlayCircle,
   Trophy,
 } from 'lucide-react';
 import { LESSONS, LEVELS } from '../data/curriculum';
+import { getLevelStatusMap } from '../lib/progression';
 import type { Lesson, LessonProgress, LevelId, User } from '../types/qa';
 
 interface DashboardViewProps {
@@ -80,7 +82,10 @@ export function DashboardView({
   const maxXp = LESSONS.reduce((acc, l) => acc + l.xp, 0);
   const overallPercent = Math.round((completedLessons / totalLessons) * 100);
 
-  const nextLesson = LESSONS.find((l) => !progressMap[l.id]?.completed) ?? LESSONS[0];
+  const levelStatusMap = getLevelStatusMap(progressMap);
+  const nextLesson =
+    LESSONS.find((l) => levelStatusMap[l.level].unlocked && !progressMap[l.id]?.completed) ??
+    LESSONS[0];
   const rank = getRank(overallPercent);
 
   return (
@@ -191,31 +196,49 @@ export function DashboardView({
             Plan de Estudios por Niveles
           </h2>
           <span className="text-xs text-slate-500 dark:text-slate-400">
-            Haz clic en cualquier módulo para practicar
+            Completa cada nivel para desbloquear el siguiente
           </span>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           {LEVELS.map((level) => {
             const levelLessons = LESSONS.filter((l) => l.level === level.id);
-            const doneCount = levelLessons.filter((l) => progressMap[l.id]?.completed).length;
-            const pct = Math.round((doneCount / levelLessons.length) * 100);
+            const levelStatus = levelStatusMap[level.id];
+            const isUnlocked = levelStatus.unlocked;
+            const doneCount = levelStatus.completedCount;
+            const pct = levelStatus.percent;
 
             return (
               <div
                 key={level.id}
-                className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 flex flex-col justify-between shadow-sm"
+                className={`rounded-2xl border p-5 flex flex-col justify-between shadow-sm transition ${
+                  isUnlocked
+                    ? 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800'
+                    : 'bg-slate-50/90 dark:bg-slate-900/50 border-slate-200/80 dark:border-slate-800/80 opacity-85'
+                }`}
               >
                 <div>
-                  <div className="flex items-center justify-between gap-2 mb-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
                     <span className="text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
                       {level.badge}
                     </span>
-                    <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-                      {doneCount}/{levelLessons.length} completadas
-                    </span>
+                    {!isUnlocked ? (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-slate-200/80 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[11px] font-bold">
+                        <Lock className="h-3 w-3" />
+                        Bloqueado (faltan {levelStatus.remainingInPrevious} de{' '}
+                        {levelStatus.previousLevel?.badge})
+                      </span>
+                    ) : doneCount === levelLessons.length ? (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold">
+                        <CheckCircle2 className="h-3 w-3" /> Nivel completado
+                      </span>
+                    ) : (
+                      <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                        {doneCount}/{levelLessons.length} completadas
+                      </span>
+                    )}
                   </div>
-                  <h3 className="text-lg font-extrabold text-slate-900 dark:text-white">
+                  <h3 className="text-lg font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
                     {level.title}{' '}
                     <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
                       ({level.roleTitle})
@@ -242,11 +265,18 @@ export function DashboardView({
                         <button
                           key={lesson.id}
                           type="button"
+                          disabled={!isUnlocked}
                           onClick={() => onSelectLesson(lesson)}
-                          className="w-full text-left p-3 rounded-xl border border-slate-200/80 dark:border-slate-800 hover:border-indigo-400 dark:hover:border-indigo-600 bg-slate-50/70 dark:bg-slate-800/40 hover:bg-indigo-50/50 dark:hover:bg-indigo-950/30 transition flex items-center justify-between gap-3 cursor-pointer group"
+                          className={`w-full text-left p-3 rounded-xl border transition flex items-center justify-between gap-3 ${
+                            !isUnlocked
+                              ? 'border-slate-200/70 dark:border-slate-800 bg-slate-100/70 dark:bg-slate-800/20 text-slate-400 cursor-not-allowed'
+                              : 'border-slate-200/80 dark:border-slate-800 hover:border-indigo-400 dark:hover:border-indigo-600 bg-slate-50/70 dark:bg-slate-800/40 hover:bg-indigo-50/50 dark:hover:bg-indigo-950/30 cursor-pointer group'
+                          }`}
                         >
                           <div className="flex items-center gap-3 min-w-0">
-                            {isDone ? (
+                            {!isUnlocked ? (
+                              <Lock className="h-4 w-4 text-slate-400 dark:text-slate-500 shrink-0" />
+                            ) : isDone ? (
                               <CheckCircle2 className="h-5 w-5 text-emerald-500 shrink-0" />
                             ) : (
                               <span className="h-5 w-5 rounded-full border-2 border-slate-300 dark:border-slate-600 text-[11px] font-bold flex items-center justify-center text-slate-500 shrink-0">
@@ -254,29 +284,45 @@ export function DashboardView({
                               </span>
                             )}
                             <div className="min-w-0">
-                              <p className="text-sm font-semibold text-slate-900 dark:text-white truncate group-hover:text-indigo-600 dark:group-hover:text-indigo-400">
+                              <p
+                                className={`text-sm font-semibold truncate ${
+                                  isUnlocked
+                                    ? 'text-slate-900 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-400'
+                                    : 'text-slate-500 dark:text-slate-400'
+                                }`}
+                              >
                                 {lesson.title}
                               </p>
                               <div className="flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
                                 <span>{lesson.durationMinutes} min</span>
                                 <span>•</span>
-                                <span className="inline-flex items-center gap-1">
-                                  <FlaskConical className="h-3 w-3" />
-                                  {labDone ? 'Lab aprobado' : 'Lab práctico'}
-                                </span>
-                                {p?.quiz_score !== null && p?.quiz_score !== undefined && (
+                                {!isUnlocked ? (
+                                  <span>Completa el nivel anterior para desbloquear</span>
+                                ) : (
                                   <>
-                                    <span>•</span>
-                                    <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-semibold">
-                                      <Award className="h-3 w-3" />
-                                      Quiz {p.quiz_score}%
+                                    <span className="inline-flex items-center gap-1">
+                                      <FlaskConical className="h-3 w-3" />
+                                      {labDone ? 'Lab aprobado' : 'Lab práctico'}
                                     </span>
+                                    {p?.quiz_score !== null && p?.quiz_score !== undefined && (
+                                      <>
+                                        <span>•</span>
+                                        <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-semibold">
+                                          <Award className="h-3 w-3" />
+                                          Quiz {p.quiz_score}%
+                                        </span>
+                                      </>
+                                    )}
                                   </>
                                 )}
                               </div>
                             </div>
                           </div>
-                          <ArrowRight className="h-4 w-4 text-slate-400 group-hover:text-indigo-500 shrink-0 transition-transform group-hover:translate-x-0.5" />
+                          {isUnlocked ? (
+                            <ArrowRight className="h-4 w-4 text-slate-400 group-hover:text-indigo-500 shrink-0 transition-transform group-hover:translate-x-0.5" />
+                          ) : (
+                            <Lock className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+                          )}
                         </button>
                       );
                     })}

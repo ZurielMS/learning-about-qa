@@ -8,6 +8,7 @@ import {
   Sparkles,
   Target,
 } from 'lucide-react';
+import { PracticeFeedback } from '../PracticeFeedback';
 
 interface LabProps {
   completed: boolean;
@@ -68,12 +69,58 @@ export function LocatorLab({ completed, onComplete }: LabProps) {
     }
   }, [solved, completed, onComplete]);
 
-  const stabilityMsg =
-    selector.includes('nth-child') || selector.includes('bg-')
-      ? 'Frágil: depende de estilos CSS o posición en el DOM.'
-      : selector.includes('data-testid') || selector.includes('#') || selector.includes('aria-label')
-        ? 'Excelente: selector estable e independiente del diseño.'
-        : 'Aceptable, pero prefiere data-testid, id o atributos de accesibilidad.';
+  const isBrittle =
+    selector.includes('nth-child') ||
+    selector.includes('nth-of-type') ||
+    selector.includes('bg-') ||
+    selector.includes('text-');
+
+  const stabilityMsg = isBrittle
+    ? 'Frágil: depende de estilos CSS o posición en el DOM.'
+    : selector.includes('data-testid') || selector.includes('#') || selector.includes('aria-label')
+      ? 'Excelente: selector estable e independiente del diseño.'
+      : 'Aceptable, pero prefiere data-testid, id o atributos de accesibilidad.';
+
+  const locatorErrorFeedback = (() => {
+    if (!selector.trim()) return null;
+    if (error) {
+      return {
+        title: 'Selector CSS con sintaxis inválida',
+        whyWrong:
+          'El selector tiene un error de sintaxis CSS (como comillas sin cerrar, corchetes incompletos o caracteres inválidos) y `querySelectorAll` no puede evaluarlo.',
+        howToImprove:
+          'Usa sintaxis CSS válida como `[data-testid="submit-order"]` o `#qa-email` y verifica que las comillas y corchetes cierren correctamente.',
+      };
+    }
+    if (matchCount === 0) {
+      return {
+        title: 'El selector no encontró ningún elemento (0 coincidencias)',
+        whyWrong:
+          'En una prueba E2E real, este selector provocaría un error de Timeout esperando un elemento que no existe en el DOM.',
+        howToImprove:
+          'Revisa los atributos reales del panel "DOM Bajo Inspección": prueba `#qa-email`, `[data-testid="coupon-input"]` o `[data-testid="submit-order"]`.',
+      };
+    }
+    if (matchCount > 1) {
+      return {
+        title: `Selector ambiguo (${matchCount} coincidencias)`,
+        whyWrong:
+          `Coincide con ${matchCount} elementos distintos. En Playwright esto lanza un "Strict Mode Violation" o hace clic en el elemento equivocado.`,
+        howToImprove:
+          'Haz el selector único (1 sola coincidencia) usando `id` o `data-testid` en vez de selectores genéricos como `button` o `input`.',
+      };
+    }
+    if (isBrittle) {
+      return {
+        title: 'Selector frágil ante cambios de diseño o estructura',
+        whyWrong:
+          'Aunque hoy coincide con 1 elemento, depende de clases visuales (`bg-*`, `text-*`) o posición (`nth-child`). Cualquier rediseño romperá el test sin que exista un bug real.',
+        howToImprove:
+          'Reemplázalo por un contrato estable de QA como `[data-testid="..."]` o `#id` para que el test sobreviva a cambios de estilos.',
+      };
+    }
+    return null;
+  })();
 
   return (
     <div className="space-y-4">
@@ -104,6 +151,15 @@ export function LocatorLab({ completed, onComplete }: LabProps) {
               {error ?? stabilityMsg}
             </span>
           </div>
+
+          {locatorErrorFeedback && (
+            <PracticeFeedback
+              status="error"
+              title={locatorErrorFeedback.title}
+              whyWrong={locatorErrorFeedback.whyWrong}
+              howToImprove={locatorErrorFeedback.howToImprove}
+            />
+          )}
 
           <div className="space-y-1.5 text-xs pt-2">
             <p className="font-bold text-slate-700 dark:text-slate-300">
@@ -186,6 +242,12 @@ export function PlaywrightBuilderLab({ completed, onComplete }: LabProps) {
         'setTimeout(() => {}, 4000);',
       ],
       correct: 1,
+      correctNote: 'Correcto: `expect(locator).toBeVisible()` espera solo lo necesario y reintenta automáticamente hasta el timeout.',
+      wrongReasons: {
+        0: 'Subir `waitForTimeout` a 10000ms hace la suite aún más lenta y sigue fallando si la red tarda 10.5s.',
+        2: '`setTimeout(() => {}, 4000)` ni siquiera devuelve una Promesa ni detiene la ejecución de Playwright; pasa de inmediato sin esperar.',
+      } as Record<number, string>,
+      howToImprove: 'Elimina los sleeps fijos (`waitForTimeout`) y espera siempre por una condición observable en pantalla usando Web-First Assertions.',
     },
     {
       id: 'p2',
@@ -197,6 +259,12 @@ export function PlaywrightBuilderLab({ completed, onComplete }: LabProps) {
         'await page.locator(".bg-indigo-600").click();',
       ],
       correct: 0,
+      correctNote: 'Correcto: `getByRole` localiza por rol semántico y texto accesible, igual que un usuario real.',
+      wrongReasons: {
+        1: 'Un XPath absoluto (`/html/body/div[1]/...`) es extremadamente frágil: si se envuelve el botón en otro `div`, todo el test se rompe.',
+        2: '`.bg-indigo-600` acopla el test a una clase visual de color; si el diseño cambia a verde o azul oscuro, el selector falla.',
+      } as Record<number, string>,
+      howToImprove: 'Aplica la jerarquía de Playwright: usa `getByRole`, `getByLabel` o `getByTestId` antes que rutas DOM o clases CSS.',
     },
     {
       id: 'p3',
@@ -208,6 +276,12 @@ export function PlaywrightBuilderLab({ completed, onComplete }: LabProps) {
         'if (page.getByTestId("total")) return true;',
       ],
       correct: 1,
+      correctNote: 'Correcto: `await expect(locator).toBeVisible()` reintenta automáticamente hasta que el elemento es visible.',
+      wrongReasons: {
+        0: '`page.getByTestId("total").isVisible()` sin `await` devuelve una Promesa (objeto siempre truthy), así que la aserción pasa incluso si el elemento NO es visible.',
+        2: '`page.getByTestId("total")` devuelve un objeto `Locator` que siempre es truthy, aunque no exista en el DOM, y no hace ninguna aserción real.',
+      } as Record<number, string>,
+      howToImprove: 'Pasa siempre el `Locator` directamente a `await expect(locator)` en lugar de extraer valores booleanos antes de tiempo.',
     },
   ];
 
@@ -224,39 +298,54 @@ export function PlaywrightBuilderLab({ completed, onComplete }: LabProps) {
 
   return (
     <div className="space-y-4">
-      {steps.map((st, idx) => (
-        <div
-          key={st.id}
-          className="p-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 space-y-2.5"
-        >
-          <p className="text-xs font-bold text-rose-600 dark:text-rose-400 font-mono">
-            Mal patrón #{idx + 1}: {st.bad}
-          </p>
-          <p className="text-sm font-semibold text-slate-900 dark:text-white">{st.question}</p>
-          <div className="space-y-1.5">
-            {st.options.map((opt, i) => {
-              const isPicked = selected[st.id] === i;
-              const isRight = i === st.correct;
-              return (
-                <button
-                  key={opt}
-                  type="button"
-                  onClick={() => choose(st.id, i)}
-                  className={`w-full text-left px-3 py-2 rounded-lg text-xs font-mono border transition cursor-pointer ${
-                    isPicked
-                      ? isRight
-                        ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-400 text-emerald-800 dark:text-emerald-300 font-bold'
-                        : 'bg-rose-50 dark:bg-rose-950/50 border-rose-400 text-rose-800 dark:text-rose-300'
-                      : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 hover:border-indigo-400'
-                  }`}
-                >
-                  {opt}
-                </button>
-              );
-            })}
+      {steps.map((st, idx) => {
+        const picked = selected[st.id];
+        return (
+          <div
+            key={st.id}
+            className="p-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 space-y-2.5"
+          >
+            <p className="text-xs font-bold text-rose-600 dark:text-rose-400 font-mono">
+              Mal patrón #{idx + 1}: {st.bad}
+            </p>
+            <p className="text-sm font-semibold text-slate-900 dark:text-white">{st.question}</p>
+            <div className="space-y-1.5">
+              {st.options.map((opt, i) => {
+                const isPicked = picked === i;
+                const isRight = i === st.correct;
+                return (
+                  <button
+                    key={opt}
+                    type="button"
+                    onClick={() => choose(st.id, i)}
+                    className={`w-full text-left px-3 py-2 rounded-lg text-xs font-mono border transition cursor-pointer ${
+                      isPicked
+                        ? isRight
+                          ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-400 text-emerald-800 dark:text-emerald-300 font-bold'
+                          : 'bg-rose-50 dark:bg-rose-950/50 border-rose-400 text-rose-800 dark:text-rose-300'
+                        : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 hover:border-indigo-400'
+                    }`}
+                  >
+                    {opt}
+                  </button>
+                );
+              })}
+            </div>
+            {picked !== undefined && (
+              picked === st.correct ? (
+                <PracticeFeedback status="success" title="¡Buen refactor!" message={st.correctNote} />
+              ) : (
+                <PracticeFeedback
+                  status="error"
+                  title="Patrón incorrecto"
+                  whyWrong={st.wrongReasons[picked]}
+                  howToImprove={st.howToImprove}
+                />
+              )
+            )}
           </div>
-        </div>
-      ))}
+        );
+      })}
       {(allCorrect || completed) && (
         <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 text-xs font-bold flex items-center gap-2">
           <Code2 className="h-4 w-4" /> ¡Refactor Playwright aprobado sin sleeps ni selectores frágiles!
@@ -277,6 +366,12 @@ export function CicdDebuggerLab({ completed, onComplete }: LabProps) {
       question: 'En CI/CD queremos instalación reproducible estricta según package-lock.json:',
       fix: 'npm ci',
       options: ['npm update', 'npm ci', 'npm init -y'],
+      correctNote: 'Correcto: `npm ci` instala exactamente las versiones fijadas en `package-lock.json` y falla si hay inconsistencias.',
+      wrongReasons: {
+        'npm update': '`npm update` actualiza dependencias a versiones más nuevas, rompiendo la reproducibilidad entre ejecuciones en CI.',
+        'npm init -y': '`npm init -y` crea un `package.json` nuevo en blanco; no instala las dependencias del proyecto.',
+      } as Record<string, string>,
+      howToImprove: 'En cualquier pipeline CI/CD de Node.js, usa `npm ci` para garantizar builds determinísticos y más rápidos.',
     },
     {
       id: 'ci2',
@@ -288,6 +383,12 @@ export function CicdDebuggerLab({ completed, onComplete }: LabProps) {
         'npm run build-browser',
         'git clone playwright',
       ],
+      correctNote: 'Correcto: descarga los binarios de los navegadores y las librerías de sistema requeridas en Linux (`--with-deps`).',
+      wrongReasons: {
+        'npm run build-browser': 'No es un comando estándar de Playwright y no instala Chromium ni sus dependencias del sistema operativo.',
+        'git clone playwright': 'Clonar el repositorio fuente no descarga los binarios compilados de Chromium/Firefox/WebKit ni sus librerías Ubuntu.',
+      } as Record<string, string>,
+      howToImprove: 'Recuerda que los runners de CI arrancan limpios: además de `npm ci`, Playwright necesita `npx playwright install --with-deps`.',
     },
     {
       id: 'ci3',
@@ -295,6 +396,12 @@ export function CicdDebuggerLab({ completed, onComplete }: LabProps) {
       question: 'Si un test E2E falla, GitHub Actions omite el upload a menos que agregues:',
       fix: 'if: always()',
       options: ['if: success()', 'if: always()', 'continue-on-error: true'],
+      correctNote: 'Correcto: `if: always()` asegura que el reporte HTML y las trazas se suban incluso cuando los tests fallen.',
+      wrongReasons: {
+        'if: success()': '`if: success()` es el comportamiento por defecto: si un test falla, salta este paso y te quedas sin evidencias ni reporte.',
+        'continue-on-error: true': '`continue-on-error: true` enmascara el fallo del paso haciendo que el check quede en verde aunque haya errores; además, no fuerza la ejecución del upload tras un fallo previo.',
+      } as Record<string, string>,
+      howToImprove: 'Configura `if: always()` o `if: failure()` en los pasos de `upload-artifact` para poder depurar fallos E2E sin tener que reproducirlos localmente.',
     },
   ];
 
@@ -332,32 +439,47 @@ export function CicdDebuggerLab({ completed, onComplete }: LabProps) {
       </div>
 
       <div className="space-y-3">
-        {issues.map((issue) => (
-          <div
-            key={issue.id}
-            className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-800/40 space-y-2"
-          >
-            <p className="text-xs font-bold text-slate-800 dark:text-slate-100">{issue.question}</p>
-            <div className="flex flex-wrap gap-2">
-              {issue.options.map((opt) => (
-                <button
-                  key={opt}
-                  type="button"
-                  onClick={() => pickFix(issue.id, opt)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-mono border cursor-pointer ${
-                    fixes[issue.id] === opt
-                      ? opt === issue.fix
-                        ? 'bg-emerald-600 text-white border-emerald-600'
-                        : 'bg-rose-600 text-white border-rose-600'
-                      : 'bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700'
-                  }`}
-                >
-                  {opt}
-                </button>
-              ))}
+        {issues.map((issue) => {
+          const picked = fixes[issue.id];
+          return (
+            <div
+              key={issue.id}
+              className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-800/40 space-y-2.5"
+            >
+              <p className="text-xs font-bold text-slate-800 dark:text-slate-100">{issue.question}</p>
+              <div className="flex flex-wrap gap-2">
+                {issue.options.map((opt) => (
+                  <button
+                    key={opt}
+                    type="button"
+                    onClick={() => pickFix(issue.id, opt)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-mono border cursor-pointer ${
+                      picked === opt
+                        ? opt === issue.fix
+                          ? 'bg-emerald-600 text-white border-emerald-600'
+                          : 'bg-rose-600 text-white border-rose-600'
+                        : 'bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700'
+                    }`}
+                  >
+                    {opt}
+                  </button>
+                ))}
+              </div>
+              {picked && (
+                picked === issue.fix ? (
+                  <PracticeFeedback status="success" title="Paso reparado" message={issue.correctNote} />
+                ) : (
+                  <PracticeFeedback
+                    status="error"
+                    title="Configuración incorrecta en el pipeline"
+                    whyWrong={issue.wrongReasons[picked]}
+                    howToImprove={issue.howToImprove}
+                  />
+                )
+              )}
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
 
       {(allFixed || completed) && (
@@ -376,7 +498,13 @@ export function PerfSimulatorLab({ completed, onComplete }: LabProps) {
   const [vus, setVus] = useState(150);
   const [dbPool, setDbPool] = useState(50);
   const [diagnosis, setDiagnosis] = useState('');
-  const [feedback, setFeedback] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<{
+    status: 'success' | 'error';
+    title: string;
+    whyWrong?: string;
+    howToImprove?: string;
+    message?: string;
+  } | null>(null);
 
   // Simulated curve: collapses when concurrency exceeds DB pool * 8
   const saturationRatio = vus / (dbPool * 8);
@@ -394,10 +522,31 @@ export function PerfSimulatorLab({ completed, onComplete }: LabProps) {
   function checkDiagnosis(choice: string) {
     setDiagnosis(choice);
     if (choice === 'pool') {
-      setFeedback('¡Correcto! Al aumentar `dbPool` o limitar concurrencia, el p95 baja por debajo del SLA de 400ms.');
+      setFeedback({
+        status: 'success',
+        title: '¡Diagnóstico Senior correcto!',
+        message:
+          'Al aumentar el `Pool de Conexiones BD` o controlar la concurrencia, la latencia p95 regresa por debajo del SLA (< 400ms) y el Error Rate vuelve a 0.1%.',
+      });
       onComplete();
+    } else if (choice === 'css') {
+      setFeedback({
+        status: 'error',
+        title: 'Causa raíz incorrecta',
+        whyWrong:
+          'El tamaño del bundle CSS afecta la descarga inicial en el navegador (FCP/LCP), pero en esta prueba la latencia p95 y los errores del backend colapsan en función de la concurrencia (VUs) frente al Pool de Conexiones BD.',
+        howToImprove:
+          'Correlaciona los controles del simulador: pon VUs=600 y Pool=50, luego sube el Pool a 100 y observa qué variable desbloquea la latencia p95 y el Throughput.',
+      });
     } else {
-      setFeedback('Pista: Sube los VUs a 600 con Pool=50 y luego sube el Pool a 100 para ver qué métrica desbloquea el cuello de botella.');
+      setFeedback({
+        status: 'error',
+        title: 'Causa raíz incorrecta',
+        whyWrong:
+          'Si el certificado TLS hubiera expirado, el 100% de las peticiones fallarían desde 1 VU; aquí el sistema funciona bien con 150 VUs y solo colapsa al saturar la concurrencia.',
+        howToImprove:
+          'Analiza la curva de saturación: un fallo que aparece únicamente al superar cierto umbral de carga simultánea apunta a un recurso finito de backend (como conexiones de BD).',
+      });
     }
   }
 
@@ -492,7 +641,15 @@ export function PerfSimulatorLab({ completed, onComplete }: LabProps) {
             </button>
           ))}
         </div>
-        {feedback && <p className="text-xs font-semibold text-indigo-700 dark:text-indigo-300">{feedback}</p>}
+        {feedback && (
+          <PracticeFeedback
+            status={feedback.status}
+            title={feedback.title}
+            whyWrong={feedback.whyWrong}
+            howToImprove={feedback.howToImprove}
+            message={feedback.message}
+          />
+        )}
         {completed && !feedback && (
           <p className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">
             Laboratorio de Performance aprobado.
@@ -518,6 +675,12 @@ export function SecurityAuditLab({ completed, onComplete }: LabProps) {
         'Comprimir la respuesta con gzip',
       ],
       correct: 0,
+      correctNote: 'Correcto: verificar la propiedad del recurso en el backend bloquea la vulnerabilidad IDOR (Broken Access Control).',
+      wrongReasons: {
+        1: 'Cambiar de GET a POST no protege el endpoint: cualquier atacante autenticado puede enviar un POST con el `id` de otro cliente.',
+        2: 'Comprimir con gzip solo reduce el tamaño de transferencia; la factura privada de otro usuario sigue exponiéndose.',
+      } as Record<number, string>,
+      howToImprove: 'En seguridad OWASP, la autorización siempre debe validarse por objeto en el servidor (`inv.userId === req.authUser.id`).',
     },
     {
       id: 'sec2',
@@ -529,6 +692,12 @@ export function SecurityAuditLab({ completed, onComplete }: LabProps) {
         'Guardar el comentario en sessionStorage',
       ],
       correct: 0,
+      correctNote: 'Correcto: escapar el contenido o sanitizarlo con DOMPurify evita la ejecución de scripts maliciosos (XSS).',
+      wrongReasons: {
+        1: 'Ocultar el elemento con CSS no impide que el navegador parsee y ejecute payloads `<img onerror=...>` o `<script>`.',
+        2: 'Guardar en `sessionStorage` no neutraliza HTML malicioso; al renderizarlo con `dangerouslySetInnerHTML`, el ataque XSS sigue ejecutándose.',
+      } as Record<number, string>,
+      howToImprove: 'Nunca inyectes HTML sin sanitizar provisto por usuarios; confía en el escape automático de React o usa una librería sanitizadora como DOMPurify.',
     },
     {
       id: 'sec3',
@@ -540,6 +709,12 @@ export function SecurityAuditLab({ completed, onComplete }: LabProps) {
         'Subir el tamaño de letra a 24px',
       ],
       correct: 0,
+      correctNote: 'Correcto: `<button>` nativo soporta Tab, Enter, Espacio y es anunciado como botón por lectores de pantalla.',
+      wrongReasons: {
+        1: 'El atributo `title` solo muestra un tooltip al pasar el mouse; el `<div>` sigue sin recibir foco por teclado (Tab) ni responder a Enter/Espacio.',
+        2: 'Aumentar el tamaño de fuente mejora legibilidad visual, pero no convierte un `<div>` en un control operable por teclado ni accesible para lectores de pantalla.',
+      } as Record<number, string>,
+      howToImprove: 'Usa siempre elementos HTML semánticos nativos (`<button>`, `<a>`, `<label>`) para garantizar navegación por teclado y compatibilidad con lectores de pantalla (WCAG).',
     },
   ];
 
@@ -556,38 +731,53 @@ export function SecurityAuditLab({ completed, onComplete }: LabProps) {
 
   return (
     <div className="space-y-4">
-      {cases.map((c) => (
-        <div
-          key={c.id}
-          className="p-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 space-y-2.5"
-        >
-          <div className="flex items-center gap-2 text-xs font-bold text-amber-600 dark:text-amber-400">
-            <ShieldAlert className="h-4 w-4" />
-            {c.title}
+      {cases.map((c) => {
+        const picked = picks[c.id];
+        return (
+          <div
+            key={c.id}
+            className="p-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 space-y-2.5"
+          >
+            <div className="flex items-center gap-2 text-xs font-bold text-amber-600 dark:text-amber-400">
+              <ShieldAlert className="h-4 w-4" />
+              {c.title}
+            </div>
+            <pre className="p-2.5 rounded-lg bg-slate-950 text-rose-300 font-mono text-xs overflow-x-auto">
+              {c.snippet}
+            </pre>
+            <div className="space-y-1.5">
+              {c.options.map((opt, idx) => (
+                <button
+                  key={opt}
+                  type="button"
+                  onClick={() => selectFix(c.id, idx)}
+                  className={`w-full text-left px-3 py-2 rounded-lg text-xs border cursor-pointer ${
+                    picked === idx
+                      ? idx === c.correct
+                        ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-400 text-emerald-700 dark:text-emerald-300 font-bold'
+                        : 'bg-rose-50 dark:bg-rose-950/50 border-rose-400 text-rose-700 dark:text-rose-300'
+                      : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700'
+                  }`}
+                >
+                  {opt}
+                </button>
+              ))}
+            </div>
+            {picked !== undefined && (
+              picked === c.correct ? (
+                <PracticeFeedback status="success" title="Remediación correcta" message={c.correctNote} />
+              ) : (
+                <PracticeFeedback
+                  status="error"
+                  title="Remediación insuficiente"
+                  whyWrong={c.wrongReasons[picked]}
+                  howToImprove={c.howToImprove}
+                />
+              )
+            )}
           </div>
-          <pre className="p-2.5 rounded-lg bg-slate-950 text-rose-300 font-mono text-xs overflow-x-auto">
-            {c.snippet}
-          </pre>
-          <div className="space-y-1.5">
-            {c.options.map((opt, idx) => (
-              <button
-                key={opt}
-                type="button"
-                onClick={() => selectFix(c.id, idx)}
-                className={`w-full text-left px-3 py-2 rounded-lg text-xs border cursor-pointer ${
-                  picks[c.id] === idx
-                    ? idx === c.correct
-                      ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-400 text-emerald-700 dark:text-emerald-300 font-bold'
-                      : 'bg-rose-50 dark:bg-rose-950/50 border-rose-400 text-rose-700 dark:text-rose-300'
-                    : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700'
-                }`}
-              >
-                {opt}
-              </button>
-            ))}
-          </div>
-        </div>
-      ))}
+        );
+      })}
       {(allOk || completed) && (
         <p className="text-xs font-bold text-emerald-600 dark:text-emerald-400">
           ¡Auditoría OWASP & WCAG superada!
@@ -612,6 +802,11 @@ export function SeniorDecisionLab({ completed, onComplete }: LabProps) {
       ],
       correct: 1,
       why: 'Un Senior QA gestiona riesgo, no dice "No" por dogma: comunica el riesgo exacto, alinea con negocio y asegura monitoreo.',
+      wrongReasons: {
+        0: 'Bloquear unilateralmente sin evaluar riesgo con Producto convierte a QA en un cuello de botella dogmático ante un bug de baja severidad.',
+        2: 'Borrar tests para maquillar el reporte en verde oculta deuda técnica y destruye la confianza en las métricas de calidad.',
+      } as Record<number, string>,
+      howToImprove: 'Adopta el rol de Quality Enabler: clasifica severidad vs impacto de negocio, documenta la excepción con PM y protege la visibilidad del defecto.',
     },
     {
       id: 'd2',
@@ -623,6 +818,11 @@ export function SeniorDecisionLab({ completed, onComplete }: LabProps) {
       ],
       correct: 1,
       why: 'El enfoque arquitectónico reduce tiempos de feedback sin sacrificar confianza ni normalizar la fragilidad.',
+      wrongReasons: {
+        0: 'Re-ejecutar hasta que pase en verde normaliza la fragilidad (flakiness), desperdicia cómputo y hace que los fallos reales sean ignorados.',
+        2: 'Reemplazar la automatización por pruebas manuales empeora el tiempo de feedback (de minutos a días) y no escala con el crecimiento del producto.',
+      } as Record<number, string>,
+      howToImprove: 'Aplica arquitectura de pruebas: pirámide/trofeo de testing, cuarentena activa de flaky tests, paralelización con `--shard` y Smoke Suite rápida en PRs.',
     },
   ];
 
@@ -665,8 +865,17 @@ export function SeniorDecisionLab({ completed, onComplete }: LabProps) {
                 </button>
               ))}
             </div>
-            {picked === c.correct && (
-              <p className="text-xs text-emerald-600 dark:text-emerald-400 font-medium">{c.why}</p>
+            {picked !== undefined && (
+              picked === c.correct ? (
+                <PracticeFeedback status="success" title="¡Decisión Senior acertada!" message={c.why} />
+              ) : (
+                <PracticeFeedback
+                  status="error"
+                  title="Decisión estratégica riesgosa"
+                  whyWrong={c.wrongReasons[picked]}
+                  howToImprove={c.howToImprove}
+                />
+              )
             )}
           </div>
         );

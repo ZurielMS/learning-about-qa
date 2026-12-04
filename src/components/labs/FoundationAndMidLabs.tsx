@@ -14,6 +14,7 @@ import {
   Terminal,
 } from 'lucide-react';
 import { runSandboxSql } from '../../lib/api';
+import { PracticeFeedback } from '../PracticeFeedback';
 
 interface LabProps {
   completed: boolean;
@@ -29,26 +30,56 @@ export function ScenariosClassifierLab({ completed, onComplete }: LabProps) {
       id: 's1',
       text: 'Revisar una Historia de Usuario en refinamiento para detectar criterios de aceptación ambiguos antes de programar.',
       answer: 'QA',
+      correctNote: 'Correcto: ocurre antes de escribir código y busca prevenir defectos desde los requisitos (Shift-Left).',
+      whyWrong: {
+        QC: 'QC inspecciona un producto o entregable ya construido; en el refinamiento todavía no hay software desarrollado.',
+        Testing: 'Testing implica ejecutar pruebas sobre una funcionalidad o sistema; aquí estás previniendo ambigüedades antes de programar.',
+      },
+      howToImprove: 'Pregúntate en qué momento ocurre: si previene fallos en requisitos o procesos antes del desarrollo, es QA.',
     },
     {
       id: 's2',
       text: 'Ejecutar manualmente 15 casos de prueba de login con contraseñas inválidas en staging.',
       answer: 'Testing',
+      correctNote: 'Correcto: es ejecución técnica directa de casos de prueba sobre el sistema para descubrir fallos.',
+      whyWrong: {
+        QA: 'QA define estándares y prevención en el proceso; ejecutar casos concretos contra una app en staging ya es Testing.',
+        QC: 'QC es la verificación global de cumplimiento de calidad de una entrega/release; ejecutar casos puntuales de login es Testing.',
+      },
+      howToImprove: 'Distingue entre diseñar procesos preventivos (QA), auditar un entregable completo (QC) y ejecutar pruebas específicas sobre el software (Testing).',
     },
     {
       id: 's3',
       text: 'Verificar mediante checklist de Release que la build candidata cumple los requisitos antes de pasar a producción.',
       answer: 'QC',
+      correctNote: 'Correcto: es control del producto final contra los requisitos establecidos antes de liberar.',
+      whyWrong: {
+        QA: 'QA mejora el proceso de desarrollo a lo largo del ciclo; evaluar si la build final cumple criterios de salida es QC.',
+        Testing: 'Aunque el testing alimenta el resultado, revisar un checklist integral de la build candidata para aprobar la salida es Quality Control (QC).',
+      },
+      howToImprove: 'Asocia QC con la inspección y validación del producto terminado contra requisitos antes del release.',
     },
     {
       id: 's4',
       text: 'Establecer una plantilla estándar de Definition of Done para todo el equipo de desarrollo.',
       answer: 'QA',
+      correctNote: 'Correcto: estandarizar el Definition of Done previene olvidos y eleva la calidad del proceso completo.',
+      whyWrong: {
+        QC: 'Un Definition of Done es una regla de proceso para prevenir trabajo incompleto, no la revisión de una build específica.',
+        Testing: 'Crear estándares o plantillas de equipo no ejecuta pruebas contra la aplicación; es aseguramiento de calidad (QA).',
+      },
+      howToImprove: 'Recuerda: todo lo que estandariza procesos, plantillas y buenas prácticas del equipo es QA.',
     },
     {
       id: 's5',
       text: 'Correr la suite automatizada de Playwright contra un Pull Request para encontrar regresiones.',
       answer: 'Testing',
+      correctNote: 'Correcto: ejecutar pruebas (manuales o automatizadas) contra código para hallar defectos es Testing.',
+      whyWrong: {
+        QA: 'Correr la suite busca detectar defectos concretos en el PR mediante ejecución técnica; eso es Testing.',
+        QC: 'La ejecución de scripts de prueba sobre un cambio puntual es Testing, no la auditoría final de release (QC).',
+      },
+      howToImprove: 'Tanto las pruebas manuales como las automatizadas forman parte de Testing porque ejecutan verificaciones sobre el código.',
     },
   ] as const;
 
@@ -71,11 +102,15 @@ export function ScenariosClassifierLab({ completed, onComplete }: LabProps) {
         const picked = choices[sc.id];
         const isCorrect = checked && picked === sc.answer;
         const isWrong = checked && picked !== sc.answer;
+        const wrongReason =
+          picked && picked !== sc.answer
+            ? sc.whyWrong[picked as keyof typeof sc.whyWrong]
+            : undefined;
 
         return (
           <div
             key={sc.id}
-            className={`p-4 rounded-xl border transition ${
+            className={`p-4 rounded-xl border transition space-y-3 ${
               isCorrect
                 ? 'border-emerald-300 dark:border-emerald-700 bg-emerald-50/60 dark:bg-emerald-950/30'
                 : isWrong
@@ -83,7 +118,7 @@ export function ScenariosClassifierLab({ completed, onComplete }: LabProps) {
                   : 'border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/50'
             }`}
           >
-            <p className="text-sm font-medium text-slate-800 dark:text-slate-100 mb-3">
+            <p className="text-sm font-medium text-slate-800 dark:text-slate-100">
               {idx + 1}. {sc.text}
             </p>
             <div className="flex flex-wrap gap-2">
@@ -105,6 +140,19 @@ export function ScenariosClassifierLab({ completed, onComplete }: LabProps) {
                 </button>
               ))}
             </div>
+
+            {isCorrect && (
+              <PracticeFeedback status="success" title={`Correcto (${sc.answer})`} message={sc.correctNote} />
+            )}
+
+            {isWrong && (
+              <PracticeFeedback
+                status="error"
+                title={`Elegiste "${picked}" y no es correcto`}
+                whyWrong={wrongReason ?? `Esta actividad no corresponde a ${picked}.`}
+                howToImprove={sc.howToImprove}
+              />
+            )}
           </div>
         );
       })}
@@ -148,7 +196,40 @@ export function BoundaryLab({ completed, onComplete }: LabProps) {
   const [amount, setAmount] = useState('500');
   const [logs, setLogs] = useState<Array<{ age: string; amount: string; result: string; ok: boolean }>>([]);
   const [diagnosis, setDiagnosis] = useState('');
-  const [msg, setMsg] = useState<string | null>(null);
+  const [diagFeedback, setDiagFeedback] = useState<{
+    status: 'success' | 'error';
+    title: string;
+    whyWrong?: string;
+    howToImprove?: string;
+    message?: string;
+  } | null>(null);
+
+  const wrongDiagnosisMap: Record<string, { whyWrong: string; howToImprove: string }> = {
+    '17': {
+      whyWrong:
+        '17 años está FUERA del rango permitido (18 a 65), por lo que el sistema DEBE rechazarlo. Que el sistema lo rechace es el comportamiento esperado, no un defecto.',
+      howToImprove:
+        'Separa siempre los límites inválidos (17, 66, 499, 10001) que deben fallar de los límites válidos (18, 65, 500, 10000) que deben aprobarse.',
+    },
+    '18': {
+      whyWrong:
+        'Si pruebas Edad=18 con Monto=500 en el simulador, verás que el sistema SÍ lo aprueba (`age >= 18`). El límite inferior está bien implementado.',
+      howToImprove:
+        'No asumas un bug sin ejecutar el caso en el simulador: prueba todos los bordes (18, 65, 500, 10000) antes de concluir.',
+    },
+    '500': {
+      whyWrong:
+        'Con Edad válida (ej. 30) y Monto=500, el sistema aprueba la solicitud correctamente (`m >= 500`). El error no está en el límite inferior del monto.',
+      howToImprove:
+        'Al aplicar BVA con múltiples campos, mantén un campo en un valor válido seguro (ej. Edad=30) mientras pruebas los límites del otro, y viceversa.',
+    },
+    '10000': {
+      whyWrong:
+        'Con Edad válida (ej. 30) y Monto=10000, el sistema SÍ aprueba la solicitud (`m <= 10000`). El bug está en uno de los límites de Edad.',
+      howToImprove:
+        'Prueba sistemáticamente el límite inferior y superior de CADA campo en el simulador (17, 18, 64, 65, 66 en Edad) hasta ver un resultado contrario al requisito.',
+    },
+  };
 
   // Spec: Edad válida [18..65], Monto válido [500..10000].
   // Bug intencional: el código usa (age >= 18 && age < 65), rechazando 65!
@@ -170,11 +251,35 @@ export function BoundaryLab({ completed, onComplete }: LabProps) {
   }
 
   function submitDiagnosis() {
+    if (!diagnosis) {
+      setDiagFeedback({
+        status: 'error',
+        title: 'Selecciona un valor antes de reportar',
+        whyWrong: 'No elegiste ningún valor límite para diagnosticar.',
+        howToImprove:
+          'Prueba en el simulador los valores 18, 65, 500 y 10000 para identificar cuál valor válido es rechazado por error.',
+      });
+      return;
+    }
+
     if (diagnosis === '65') {
-      setMsg('¡Exacto! El developer escribió `age < 65` en lugar de `age <= 65`, rechazando el límite superior válido (65).');
+      setDiagFeedback({
+        status: 'success',
+        title: '¡Bug de límite detectado con éxito!',
+        message:
+          'El developer escribió `age < 65` en lugar de `age <= 65`, rechazando el límite superior válido (65 años).',
+      });
       onComplete();
     } else {
-      setMsg('Aún no: prueba en el simulador los límites 17, 18, 64, 65 y 66 en Edad con monto 500.');
+      const detail = wrongDiagnosisMap[diagnosis];
+      setDiagFeedback({
+        status: 'error',
+        title: `El valor ${diagnosis} no es el bug límite`,
+        whyWrong: detail?.whyWrong ?? 'Ese valor se comporta según la especificación.',
+        howToImprove:
+          detail?.howToImprove ??
+          'Prueba en el simulador los límites 17, 18, 64, 65 y 66 en Edad con Monto=500.',
+      });
     }
   }
 
@@ -248,7 +353,10 @@ export function BoundaryLab({ completed, onComplete }: LabProps) {
             <button
               key={val}
               type="button"
-              onClick={() => setDiagnosis(val)}
+              onClick={() => {
+                setDiagnosis(val);
+                setDiagFeedback(null);
+              }}
               className={`px-3.5 py-1.5 rounded-lg text-xs font-bold border cursor-pointer ${
                 diagnosis === val
                   ? 'bg-indigo-600 text-white border-indigo-600'
@@ -266,8 +374,16 @@ export function BoundaryLab({ completed, onComplete }: LabProps) {
         >
           Reportar Bug Límite
         </button>
-        {msg && <p className="text-xs font-semibold text-indigo-700 dark:text-indigo-300">{msg}</p>}
-        {completed && !msg && (
+        {diagFeedback && (
+          <PracticeFeedback
+            status={diagFeedback.status}
+            title={diagFeedback.title}
+            whyWrong={diagFeedback.whyWrong}
+            howToImprove={diagFeedback.howToImprove}
+            message={diagFeedback.message}
+          />
+        )}
+        {completed && !diagFeedback && (
           <p className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">
             Laboratorio completado.
           </p>
@@ -287,6 +403,7 @@ export function BugHuntLab({ completed, onComplete }: LabProps) {
   const [address, setAddress] = useState('');
   const [checkoutMsg, setCheckoutMsg] = useState<string | null>(null);
   const [foundBugs, setFoundBugs] = useState<string[]>([]);
+  const [validated, setValidated] = useState(false);
 
   const unitPrice = 50;
   // Bug 1: Permite qty <= 0 (total negativo!)
@@ -313,19 +430,59 @@ export function BugHuntLab({ completed, onComplete }: LabProps) {
   }
 
   const bugList = [
-    { id: 'b1', label: 'Permite cantidad 0 o negativa generando totales <= $0 (Severidad: Alta/Crítica)' },
-    { id: 'b2', label: 'El cupón QA10 puede aplicarse múltiples veces acumulando descuento infinito (Severidad: Alta)' },
-    { id: 'b3', label: 'El campo Dirección acepta solo espacios en blanco ("   ") al pagar (Severidad: Media)' },
+    {
+      id: 'b1',
+      isRealBug: true,
+      label: 'Permite cantidad 0 o negativa generando totales <= $0 (Severidad: Alta/Crítica)',
+      missingHint: 'Prueba presionar el botón "-" hasta bajar la cantidad a 0 o -1 y observa el Total a pagar.',
+    },
+    {
+      id: 'b2',
+      isRealBug: true,
+      label: 'El cupón QA10 puede aplicarse múltiples veces acumulando descuento infinito (Severidad: Alta)',
+      missingHint: 'Escribe "QA10" y presiona "Aplicar" varias veces seguidas para comprobar cómo acumula -$10 infinitamente.',
+    },
+    {
+      id: 'b4',
+      isRealBug: false,
+      label: 'El precio unitario de $50 se muestra con dos decimales ($50.00) en el total',
+      falsePositiveWhy:
+        'Mostrar moneda con dos decimales ($50.00) es un formato financiero estándar y esperado, no un defecto.',
+      falsePositiveImprove:
+        'Distingue entre formato visual esperado y errores funcionales reales para no generar tickets inválidos (falsos positivos).',
+    },
+    {
+      id: 'b3',
+      isRealBug: true,
+      label: 'El campo Dirección acepta solo espacios en blanco ("   ") al pagar (Severidad: Media)',
+      missingHint: 'Escribe solo espacios ("   ") en Dirección y presiona "Confirmar Pago".',
+    },
+    {
+      id: 'b5',
+      isRealBug: false,
+      label: 'Al escribir un cupón inexistente como "DESC50", el sistema muestra "Cupón inválido"',
+      falsePositiveWhy:
+        'Rechazar cupones inexistentes con un mensaje claro de error es exactamente la validación negativa esperada.',
+      falsePositiveImprove:
+        'Verifica siempre las reglas de negocio: cuando el sistema rechaza una entrada inválida correctamente, la prueba pasó.',
+    },
   ];
 
+  const realBugIds = bugList.filter((b) => b.isRealBug).map((b) => b.id);
+  const pickedFalsePositives = bugList.filter((b) => !b.isRealBug && foundBugs.includes(b.id));
+  const missedRealBugs = bugList.filter((b) => b.isRealBug && !foundBugs.includes(b.id));
+  const isAllValid = pickedFalsePositives.length === 0 && missedRealBugs.length === 0;
+
   function toggleBug(id: string) {
-    setFoundBugs((prev) => {
-      const next = prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id];
-      if (next.length === bugList.length) {
-        onComplete();
-      }
-      return next;
-    });
+    setValidated(false);
+    setFoundBugs((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  }
+
+  function validateReport() {
+    setValidated(true);
+    if (isAllValid) {
+      onComplete();
+    }
   }
 
   return (
@@ -426,42 +583,75 @@ export function BugHuntLab({ completed, onComplete }: LabProps) {
       <div className="lg:col-span-6 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 space-y-3">
         <div className="flex items-center gap-2 font-bold text-sm text-slate-900 dark:text-white">
           <Bug className="h-4 w-4 text-rose-500" />
-          Tu Reporte de Bugs ({foundBugs.length}/{bugList.length} confirmados)
+          Tu Reporte de Bugs ({foundBugs.filter((id) => realBugIds.includes(id)).length}/{realBugIds.length} reales)
         </div>
         <p className="text-xs text-slate-600 dark:text-slate-400">
-          Reproduce cada falla en la tienda de la izquierda (prueba bajar cantidad a -1, dar doble clic en "Aplicar" con `QA10` y enviar espacios en Dirección) y márcalos abajo:
+          Reproduce los fallos reales en la tienda (prueba cantidad &lt;= 0, aplicar varias veces `QA10` y enviar espacios en Dirección). Cuidado con los falsos positivos: marca SOLO los bugs reales y valida tu reporte:
         </p>
 
         <div className="space-y-2.5">
           {bugList.map((b) => {
-            const checked = foundBugs.includes(b.id);
+            const isChecked = foundBugs.includes(b.id);
+            const showFalsePositive = validated && isChecked && !b.isRealBug;
+            const showGoodPick = validated && isChecked && b.isRealBug;
+
             return (
-              <label
-                key={b.id}
-                className={`flex items-start gap-3 p-3 rounded-xl border cursor-pointer transition ${
-                  checked
-                    ? 'border-emerald-300 dark:border-emerald-700 bg-emerald-50/70 dark:bg-emerald-950/30'
-                    : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900'
-                }`}
-              >
-                <input
-                  type="checkbox"
-                  checked={checked}
-                  onChange={() => toggleBug(b.id)}
-                  className="mt-1 accent-emerald-600"
-                />
-                <span className="text-xs text-slate-800 dark:text-slate-200 leading-relaxed">
-                  {b.label}
-                </span>
-              </label>
+              <div key={b.id} className="space-y-1.5">
+                <label
+                  className={`flex items-start gap-3 p-3 rounded-xl border cursor-pointer transition ${
+                    showFalsePositive
+                      ? 'border-rose-300 dark:border-rose-700 bg-rose-50/70 dark:bg-rose-950/30'
+                      : showGoodPick
+                        ? 'border-emerald-300 dark:border-emerald-700 bg-emerald-50/70 dark:bg-emerald-950/30'
+                        : isChecked
+                          ? 'border-indigo-300 dark:border-indigo-700 bg-indigo-50/50 dark:bg-indigo-950/20'
+                          : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900'
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={isChecked}
+                    onChange={() => toggleBug(b.id)}
+                    className="mt-1 accent-indigo-600"
+                  />
+                  <span className="text-xs text-slate-800 dark:text-slate-200 leading-relaxed">
+                    {b.label}
+                  </span>
+                </label>
+                {showFalsePositive && (
+                  <PracticeFeedback
+                    status="error"
+                    title="Falso positivo reportado"
+                    whyWrong={b.falsePositiveWhy}
+                    howToImprove={b.falsePositiveImprove}
+                  />
+                )}
+              </div>
             );
           })}
         </div>
 
-        {(foundBugs.length === bugList.length || completed) && (
+        <button
+          type="button"
+          onClick={validateReport}
+          className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer"
+        >
+          Validar Reporte de Bugs
+        </button>
+
+        {validated && !isAllValid && missedRealBugs.length > 0 && (
+          <PracticeFeedback
+            status="error"
+            title={`Te faltan ${missedRealBugs.length} bug(s) real(es) por detectar`}
+            whyWrong="Dejaste sin reportar defectos críticos que están presentes en la mini-tienda."
+            howToImprove={missedRealBugs.map((m) => m.missingHint).join(' ')}
+          />
+        )}
+
+        {((validated && isAllValid) || (completed && !validated)) && (
           <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 text-xs font-bold flex items-center gap-2">
             <CheckCircle2 className="h-4 w-4" />
-            ¡Excelente ojo de QA! Reportaste todos los defectos de la mini-tienda.
+            ¡Excelente ojo de QA! Reportaste todos los defectos reales sin falsos positivos.
           </div>
         )}
       </div>
@@ -476,19 +666,63 @@ export function UxAuditLab({ completed, onComplete }: LabProps) {
   const [viewport, setViewport] = useState<'desktop' | 'mobile'>('desktop');
   const [devTab, setDevTab] = useState<'preview' | 'console' | 'network'>('preview');
   const [selectedFindings, setSelectedFindings] = useState<string[]>([]);
+  const [validated, setValidated] = useState(false);
 
   const findings = [
-    { id: 'f1', label: 'Mobile (375px): La tabla de suscripción genera desbordamiento horizontal (overflow)' },
-    { id: 'f2', label: 'Console: Error JS `TypeError: Cannot read properties of undefined (reading planName)`' },
-    { id: 'f3', label: 'Network: `POST /api/profile/avatar` responde 500 Internal Server Error sin mensaje al usuario' },
+    {
+      id: 'f1',
+      isReal: true,
+      label: 'Mobile (375px): La tabla de suscripción genera desbordamiento horizontal (overflow)',
+      missingHint: 'Cambia el viewport a "375px" en la pestaña Preview para detectar el overflow horizontal.',
+    },
+    {
+      id: 'f4',
+      isReal: false,
+      label: 'Network: GET /api/user/me responde 200 OK en 42 ms (error grave de rendimiento)',
+      falsePositiveWhy:
+        'Un HTTP 200 OK en 42 ms es una respuesta exitosa y rápida; no representa ningún fallo.',
+      falsePositiveImprove:
+        'En Network, concéntrate en códigos de error (4xx/5xx), peticiones bloqueadas por CORS o tiempos elevados (> 1-2s).',
+    },
+    {
+      id: 'f2',
+      isReal: true,
+      label: 'Console: Error JS `TypeError: Cannot read properties of undefined (reading planName)`',
+      missingHint: 'Abre la pestaña CONSOLE para ver el `[error] Uncaught TypeError` en red rojo.',
+    },
+    {
+      id: 'f5',
+      isReal: false,
+      label: 'Console: El mensaje [warn] bloquea la ejecución e impide cargar el perfil',
+      falsePositiveWhy:
+        'Un `[warn]` es solo una advertencia informativa de deprecación y no detiene la ejecución de JavaScript, a diferencia de un `Uncaught TypeError`.',
+      falsePositiveImprove:
+        'Prioriza errores `[error]` no capturados que rompen el flujo sobre avisos `[warn]` informativos al reportar bugs críticos.',
+    },
+    {
+      id: 'f3',
+      isReal: true,
+      label: 'Network: `POST /api/profile/avatar` responde 500 Internal Server Error sin mensaje al usuario',
+      missingHint: 'Revisa la pestaña NETWORK para detectar el endpoint con status `500 Internal Server Error`.',
+    },
   ];
 
+  const pickedFalse = findings.filter((f) => !f.isReal && selectedFindings.includes(f.id));
+  const missedReal = findings.filter((f) => f.isReal && !selectedFindings.includes(f.id));
+  const isAllValid = pickedFalse.length === 0 && missedReal.length === 0;
+
   function toggleFinding(id: string) {
-    setSelectedFindings((prev) => {
-      const next = prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id];
-      if (next.length === findings.length) onComplete();
-      return next;
-    });
+    setValidated(false);
+    setSelectedFindings((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+  }
+
+  function validateAudit() {
+    setValidated(true);
+    if (isAllValid) {
+      onComplete();
+    }
   }
 
   return (
@@ -595,27 +829,66 @@ export function UxAuditLab({ completed, onComplete }: LabProps) {
         </div>
       </div>
 
-      <div className="space-y-2">
+      <div className="space-y-2.5">
         <p className="text-xs font-bold text-slate-700 dark:text-slate-300">
-          Marca los 3 hallazgos inspeccionando las pestañas superiores:
+          Marca ÚNICAMENTE los 3 hallazgos reales inspeccionando las pestañas superiores (evita los falsos positivos):
         </p>
-        {findings.map((f) => (
-          <label
-            key={f.id}
-            className="flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 text-xs cursor-pointer"
-          >
-            <input
-              type="checkbox"
-              checked={selectedFindings.includes(f.id)}
-              onChange={() => toggleFinding(f.id)}
-              className="accent-indigo-600"
-            />
-            <span>{f.label}</span>
-          </label>
-        ))}
-        {(selectedFindings.length === findings.length || completed) && (
+        {findings.map((f) => {
+          const isChecked = selectedFindings.includes(f.id);
+          const showFalse = validated && isChecked && !f.isReal;
+          const showGood = validated && isChecked && f.isReal;
+
+          return (
+            <div key={f.id} className="space-y-1.5">
+              <label
+                className={`flex items-center gap-2.5 p-2.5 rounded-xl border text-xs cursor-pointer ${
+                  showFalse
+                    ? 'border-rose-300 dark:border-rose-700 bg-rose-50/70 dark:bg-rose-950/30'
+                    : showGood
+                      ? 'border-emerald-300 dark:border-emerald-700 bg-emerald-50/70 dark:bg-emerald-950/30'
+                      : 'border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40'
+                }`}
+              >
+                <input
+                  type="checkbox"
+                  checked={isChecked}
+                  onChange={() => toggleFinding(f.id)}
+                  className="accent-indigo-600"
+                />
+                <span>{f.label}</span>
+              </label>
+              {showFalse && (
+                <PracticeFeedback
+                  status="error"
+                  title="Falso positivo en DevTools"
+                  whyWrong={f.falsePositiveWhy}
+                  howToImprove={f.falsePositiveImprove}
+                />
+              )}
+            </div>
+          );
+        })}
+
+        <button
+          type="button"
+          onClick={validateAudit}
+          className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer"
+        >
+          Validar Auditoría DevTools
+        </button>
+
+        {validated && !isAllValid && missedReal.length > 0 && (
+          <PracticeFeedback
+            status="error"
+            title={`Te faltan ${missedReal.length} hallazgo(s) real(es)`}
+            whyWrong="No seleccionaste todos los fallos reales presentes en las herramientas de desarrollo."
+            howToImprove={missedReal.map((m) => m.missingHint).join(' ')}
+          />
+        )}
+
+        {((validated && isAllValid) || (completed && !validated)) && (
           <p className="text-xs font-bold text-emerald-600 dark:text-emerald-400">
-            ¡Auditoría DevTools completada!
+            ¡Auditoría DevTools completada sin falsos positivos!
           </p>
         )}
       </div>
@@ -634,6 +907,13 @@ export function ApiPlaygroundLab({ completed, onComplete }: LabProps) {
   const [loading, setLoading] = useState(false);
   const [response, setResponse] = useState<{ status: number; timeMs: number; json: unknown } | null>(null);
   const [missions, setMissions] = useState<string[]>([]);
+  const [apiFeedback, setApiFeedback] = useState<{
+    status: 'error' | 'success' | 'info';
+    title: string;
+    whyWrong?: string;
+    howToImprove?: string;
+    message?: string;
+  } | null>(null);
 
   const missionList = [
     { id: 'm1', label: 'GET /api/sandbox/products -> Status 200' },
@@ -641,6 +921,121 @@ export function ApiPlaygroundLab({ completed, onComplete }: LabProps) {
     { id: 'm3', label: 'POST /api/sandbox/orders (inválido, ej. quantity: 0) -> Status 400' },
     { id: 'm4', label: 'GET /api/sandbox/auth-check con "Bearer qa-secret-token" -> Status 200' },
   ];
+
+  function evaluateApiAttempt(
+    reqMethod: string,
+    reqEndpoint: string,
+    resStatus: number,
+    reqBody: string
+  ) {
+    if (reqMethod === 'GET' && reqEndpoint.startsWith('/api/sandbox/products') && resStatus === 200) {
+      setApiFeedback({
+        status: 'success',
+        title: 'Misión 1 completada (200 OK)',
+        message: 'Consultaste el catálogo de productos correctamente y verificaste el contrato JSON.',
+      });
+      return;
+    }
+    if (reqMethod === 'POST' && reqEndpoint === '/api/sandbox/orders' && resStatus === 201) {
+      setApiFeedback({
+        status: 'success',
+        title: 'Misión 2 completada (201 Created)',
+        message: 'Creaste una orden válida con cálculo de subtotal, descuento y estado inicial.',
+      });
+      return;
+    }
+    if (reqMethod === 'POST' && reqEndpoint === '/api/sandbox/orders' && resStatus === 400) {
+      setApiFeedback({
+        status: 'success',
+        title: 'Misión 3 completada (400 Bad Request esperado)',
+        message: 'Validaste correctamente que el backend rechaza cantidades inválidas con HTTP 400.',
+      });
+      return;
+    }
+    if (reqMethod === 'GET' && reqEndpoint === '/api/sandbox/auth-check' && resStatus === 200) {
+      setApiFeedback({
+        status: 'success',
+        title: 'Misión 4 completada (200 Authorized)',
+        message: 'Autenticación Bearer verificada correctamente.',
+      });
+      return;
+    }
+
+    if (reqEndpoint === '/api/sandbox/auth-check' && resStatus === 401) {
+      setApiFeedback({
+        status: 'error',
+        title: 'Autenticación fallida (401 Unauthorized)',
+        whyWrong:
+          'El header `Authorization` está vacío o no coincide con el token esperado (`Bearer qa-secret-token`).',
+        howToImprove:
+          'En APIs con Bearer Token, incluye exactamente el prefijo `Bearer ` seguido del token válido en el campo Header Authorization.',
+      });
+      return;
+    }
+
+    if (reqMethod === 'POST' && reqEndpoint === '/api/sandbox/orders' && resStatus === 422) {
+      setApiFeedback({
+        status: 'error',
+        title: 'Cupón inválido en el payload (422 Unprocessable Entity)',
+        whyWrong:
+          'Enviaste un código de cupón no reconocido en el JSON Body y el backend lo rechazó con 422.',
+        howToImprove:
+          'Usa el cupón válido `"QA10"` o elimina el campo `coupon` para completar la Misión 2 (201), o envía `quantity: 0` sin cupón inválido para la Misión 3 (400).',
+      });
+      return;
+    }
+
+    if (reqMethod === 'POST' && reqEndpoint === '/api/sandbox/orders' && resStatus === 409) {
+      setApiFeedback({
+        status: 'error',
+        title: 'Conflicto de stock (409 Conflict)',
+        whyWrong:
+          'El producto seleccionado no tiene inventario suficiente (por ejemplo, producto 4 tiene stock 0 o pediste más unidades de las disponibles).',
+        howToImprove:
+          'Consulta primero `GET /api/sandbox/products` para verificar los IDs y stock disponible antes de crear una orden.',
+      });
+      return;
+    }
+
+    if (resStatus === 400 && (reqMethod === 'POST' || reqMethod === 'PUT')) {
+      let jsonBad = false;
+      try {
+        JSON.parse(reqBody);
+      } catch {
+        jsonBad = true;
+      }
+      if (jsonBad) {
+        setApiFeedback({
+          status: 'error',
+          title: 'JSON malformado en el Body (400)',
+          whyWrong:
+            'El cuerpo de la petición no es un JSON válido (revisa comillas dobles, comas sobrantes o llaves sin cerrar).',
+          howToImprove:
+            'Valida siempre la sintaxis JSON antes de enviar peticiones POST/PUT para distinguir errores de formato de errores de negocio.',
+        });
+        return;
+      }
+    }
+
+    if (resStatus === 404 || resStatus === 0) {
+      setApiFeedback({
+        status: 'error',
+        title: resStatus === 404 ? 'Endpoint no encontrado (404)' : 'Error de red en la petición',
+        whyWrong:
+          `La combinación ${reqMethod} ${reqEndpoint} no existe en el servidor Sandbox o la URL tiene un error de escritura.`,
+        howToImprove:
+          'Verifica el método HTTP (GET vs POST) y la ruta exacta contra las misiones: `/api/sandbox/products`, `/api/sandbox/orders` y `/api/sandbox/auth-check`.',
+      });
+      return;
+    }
+
+    setApiFeedback({
+      status: 'info',
+      title: `Respuesta HTTP ${resStatus} recibida`,
+      message:
+        'La petición se ejecutó correctamente, pero no coincide con ninguna de las 4 misiones pendientes. Usa los botones Preset o ajusta método/ruta/body según las misiones.',
+    });
+  }
 
   async function sendRequest() {
     setLoading(true);
@@ -658,6 +1053,7 @@ export function ApiPlaygroundLab({ completed, onComplete }: LabProps) {
       const timeMs = Math.round(performance.now() - start);
       const json = await res.json().catch(() => ({}));
       setResponse({ status: res.status, timeMs, json });
+      evaluateApiAttempt(method, endpoint, res.status, body);
 
       setMissions((prev) => {
         const next = new Set(prev);
@@ -675,6 +1071,7 @@ export function ApiPlaygroundLab({ completed, onComplete }: LabProps) {
         timeMs: 0,
         json: { error: err instanceof Error ? err.message : 'Error de red' },
       });
+      evaluateApiAttempt(method, endpoint, 0, body);
     } finally {
       setLoading(false);
     }
@@ -811,6 +1208,16 @@ export function ApiPlaygroundLab({ completed, onComplete }: LabProps) {
         </div>
       </div>
 
+      {apiFeedback && (
+        <PracticeFeedback
+          status={apiFeedback.status}
+          title={apiFeedback.title}
+          whyWrong={apiFeedback.whyWrong}
+          howToImprove={apiFeedback.howToImprove}
+          message={apiFeedback.message}
+        />
+      )}
+
       {/* Missions Tracker */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
         {missionList.map((m) => {
@@ -843,6 +1250,13 @@ export function SqlQaLab({ completed, onComplete }: LabProps) {
   );
   const [result, setResult] = useState<{ columns: string[]; rows: Record<string, unknown>[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [sqlFeedback, setSqlFeedback] = useState<{
+    status: 'error' | 'success' | 'info';
+    title: string;
+    whyWrong?: string;
+    howToImprove?: string;
+    message?: string;
+  } | null>(null);
   const [solvedQueries, setSolvedQueries] = useState<string[]>([]);
   const runningRef = useRef(false);
 
@@ -852,22 +1266,68 @@ export function SqlQaLab({ completed, onComplete }: LabProps) {
     if (sqlToRun) setQuery(sqlToRun);
     runningRef.current = true;
     setError(null);
+    setSqlFeedback(null);
     try {
       const data = await runSandboxSql(sql);
       setResult(data);
 
       const lower = sql.toLowerCase();
+      const matchedDup = lower.includes('having') && lower.includes('email') && data.rows.length > 0;
+      const matchedOrphan = lower.includes('left join') && lower.includes('is null') && data.rows.length > 0;
+      const matchedMismatch = lower.includes('payments') && lower.includes('orders') && data.rows.length > 0;
+
+      if (matchedDup || matchedOrphan || matchedMismatch) {
+        setSqlFeedback({
+          status: 'success',
+          title: 'Auditoría SQL detectada',
+          message: matchedDup
+            ? 'Encontraste los correos duplicados usando GROUP BY + HAVING COUNT(*) > 1.'
+            : matchedOrphan
+              ? 'Detectaste órdenes huérfanas sin usuario válido mediante LEFT JOIN + WHERE u.id IS NULL.'
+              : 'Detectaste descuadres entre el total de la orden y el pago registrado.',
+        });
+      } else if (data.rows.length === 0) {
+        setSqlFeedback({
+          status: 'error',
+          title: 'La consulta no detectó anomalías (0 filas)',
+          whyWrong:
+            'Tu consulta SQL es válida sintácticamente, pero el filtro o condición no encontró los registros con defectos (duplicados, huérfanos o montos descuadrados).',
+          howToImprove:
+            'Para duplicados usa `GROUP BY email HAVING COUNT(*) > 1`; para huérfanos usa `LEFT JOIN users u ON o.user_id = u.id WHERE u.id IS NULL`; para pagos descuadrados compara `o.total <> p.amount`.',
+        });
+      } else {
+        setSqlFeedback({
+          status: 'info',
+          title: 'Consulta ejecutada',
+          message:
+            'La consulta devolvió filas, pero para completar una auditoría QA necesitas filtrar específicamente la anomalía (duplicados con HAVING, huérfanos con LEFT JOIN ... IS NULL, o pagos con o.total <> p.amount).',
+        });
+      }
+
       setSolvedQueries((prev) => {
         const next = new Set(prev);
-        if (lower.includes('having') && lower.includes('email') && data.rows.length > 0) next.add('dup');
-        if (lower.includes('left join') && lower.includes('is null') && data.rows.length > 0) next.add('orphan');
-        if (lower.includes('payments') && lower.includes('orders') && data.rows.length > 0) next.add('mismatch');
+        if (matchedDup) next.add('dup');
+        if (matchedOrphan) next.add('orphan');
+        if (matchedMismatch) next.add('mismatch');
         const arr = Array.from(next);
         if (arr.length >= 2) onComplete();
         return arr;
       });
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error SQL');
+      const msg = err instanceof Error ? err.message : 'Error SQL';
+      setError(msg);
+      const lower = sql.toLowerCase();
+      const isWriteAttempt = /\b(insert|update|delete|drop|alter|create)\b/.test(lower);
+      setSqlFeedback({
+        status: 'error',
+        title: 'Error en la consulta SQL',
+        whyWrong: isWriteAttempt
+          ? `Intentaste modificar la base de datos (${msg}). En auditorías QA de producción o staging solo se ejecutan lecturas seguras.`
+          : `El motor SQLite rechazó la consulta: ${msg}. Esto suele ocurrir por un nombre de tabla/columna incorrecto o sintaxis SQL incompleta.`,
+        howToImprove: isWriteAttempt
+          ? 'Usa únicamente sentencias `SELECT` o `WITH` para auditar integridad sin alterar registros.'
+          : 'Verifica exactamente los nombres del esquema: `users(id, name, email, plan, active)`, `orders(id, user_id, total, status)` y `payments(id, order_id, amount, approved)`.',
+      });
     } finally {
       runningRef.current = false;
     }
@@ -941,6 +1401,16 @@ export function SqlQaLab({ completed, onComplete }: LabProps) {
           <AlertTriangle className="h-4 w-4 shrink-0" />
           {error}
         </div>
+      )}
+
+      {sqlFeedback && (
+        <PracticeFeedback
+          status={sqlFeedback.status}
+          title={sqlFeedback.title}
+          whyWrong={sqlFeedback.whyWrong}
+          howToImprove={sqlFeedback.howToImprove}
+          message={sqlFeedback.message}
+        />
       )}
 
       {result && (

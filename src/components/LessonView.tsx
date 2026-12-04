@@ -11,18 +11,22 @@ import {
   HelpCircle,
   Lightbulb,
   ListChecks,
+  Lock,
   Save,
   Sparkles,
   Wrench,
 } from 'lucide-react';
 import { LESSONS, LEVELS } from '../data/curriculum';
 import { QA_TOOLS } from '../data/tools';
+import { getLevelStatusMap } from '../lib/progression';
 import type { Lesson, LessonProgress } from '../types/qa';
 import { InteractiveLabs } from './InteractiveLabs';
+import { PracticeFeedback } from './PracticeFeedback';
 
 interface LessonViewProps {
   lesson: Lesson;
   progress?: LessonProgress;
+  progressMap: Record<string, LessonProgress>;
   onUpdateProgress: (
     lessonId: string,
     patch: {
@@ -39,6 +43,7 @@ interface LessonViewProps {
 export function LessonView({
   lesson,
   progress,
+  progressMap,
   onUpdateProgress,
   onNavigateLesson,
   onBackDashboard,
@@ -58,10 +63,15 @@ export function LessonView({
   }, [lesson.id, progress?.notes]);
 
   const levelInfo = LEVELS.find((l) => l.id === lesson.level)!;
+  const levelStatusMap = getLevelStatusMap(progressMap);
+  const currentLevelStatus = levelStatusMap[lesson.level];
   const lessonTools = QA_TOOLS.filter((t) => lesson.toolIds.includes(t.id));
   const currentIdx = LESSONS.findIndex((l) => l.id === lesson.id);
   const prevLesson = currentIdx > 0 ? LESSONS[currentIdx - 1] : null;
   const nextLesson = currentIdx < LESSONS.length - 1 ? LESSONS[currentIdx + 1] : null;
+  const nextLessonLevelStatus = nextLesson ? levelStatusMap[nextLesson.level] : null;
+  const isNextUnlocked = nextLessonLevelStatus ? nextLessonLevelStatus.unlocked : false;
+  const nextLevelInfo = nextLesson ? LEVELS.find((l) => l.id === nextLesson.level) : null;
 
   async function handleCopy(code: string, idx: number) {
     try {
@@ -93,6 +103,7 @@ export function LessonView({
 
   const isCompleted = Boolean(progress?.completed);
   const isExerciseDone = Boolean(progress?.exercise_completed);
+  const quizCorrectCount = lesson.quiz.filter((q) => quizAnswers[q.id] === q.correctIndex).length;
 
   return (
     <div className="space-y-6 pb-8">
@@ -328,23 +339,52 @@ export function LessonView({
                     );
                   })}
                 </div>
-                {quizSubmitted && (
-                  <p className="text-xs text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 p-2.5 rounded-lg">
-                    {q.explanation}
-                  </p>
+                {quizSubmitted && picked !== undefined && (
+                  picked === q.correctIndex ? (
+                    <PracticeFeedback
+                      status="success"
+                      title="¡Respuesta correcta!"
+                      message={q.explanation}
+                    />
+                  ) : (
+                    <PracticeFeedback
+                      status="error"
+                      title="Respuesta incorrecta"
+                      whyWrong={q.wrongReasons?.[picked] ?? q.explanation}
+                      howToImprove={
+                        q.improvementTip ??
+                        `${q.explanation} Repasa las secciones anteriores de la lección y vuelve a intentarlo.`
+                      }
+                    />
+                  )
                 )}
               </div>
             );
           })}
 
-          <button
-            type="button"
-            disabled={lesson.quiz.some((q) => quizAnswers[q.id] === undefined)}
-            onClick={handleSubmitQuiz}
-            className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-xs font-bold cursor-pointer"
-          >
-            Enviar Respuestas del Quiz
-          </button>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <button
+              type="button"
+              disabled={lesson.quiz.some((q) => quizAnswers[q.id] === undefined)}
+              onClick={handleSubmitQuiz}
+              className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-xs font-bold cursor-pointer"
+            >
+              Enviar Respuestas del Quiz
+            </button>
+            {quizSubmitted && (
+              <span
+                className={`text-xs font-bold ${
+                  quizCorrectCount === lesson.quiz.length
+                    ? 'text-emerald-600 dark:text-emerald-400'
+                    : 'text-rose-600 dark:text-rose-400'
+                }`}
+              >
+                {quizCorrectCount === lesson.quiz.length
+                  ? `¡Perfecto! ${quizCorrectCount}/${lesson.quiz.length} respuestas correctas.`
+                  : `${quizCorrectCount}/${lesson.quiz.length} correctas — Revisa por qué fallaste y qué mejorar arriba.`}
+              </span>
+            )}
+          </div>
         </section>
 
         {/* Personal Notes */}
@@ -398,13 +438,24 @@ export function LessonView({
         )}
 
         {nextLesson && (
-          <button
-            type="button"
-            onClick={() => onNavigateLesson(nextLesson)}
-            className="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center gap-2 shadow-md cursor-pointer"
-          >
-            Siguiente: {nextLesson.title} <ArrowRight className="h-4 w-4" />
-          </button>
+          isNextUnlocked ? (
+            <button
+              type="button"
+              onClick={() => onNavigateLesson(nextLesson)}
+              className="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center gap-2 shadow-md cursor-pointer"
+            >
+              Siguiente: {nextLesson.title} <ArrowRight className="h-4 w-4" />
+            </button>
+          ) : (
+            <div className="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800/70 text-slate-500 dark:text-slate-400 text-xs font-semibold">
+              <Lock className="h-3.5 w-3.5 shrink-0" />
+              <span>
+                {nextLevelInfo?.badge ?? 'Siguiente nivel'} bloqueado — Completa{' '}
+                {currentLevelStatus.totalCount - currentLevelStatus.completedCount} lección(es)
+                restante(s) de {levelInfo.badge} para desbloquearlo
+              </span>
+            </div>
+          )
         )}
       </div>
     </div>
