@@ -1,0 +1,336 @@
+import { useState, type FormEvent } from 'react';
+import {
+  Award,
+  Bug,
+  CheckCircle2,
+  Code2,
+  FlaskConical,
+  Lock,
+  Mail,
+  Moon,
+  Rocket,
+  ShieldCheck,
+  Sparkles,
+  Sun,
+  User as UserIcon,
+} from 'lucide-react';
+import { loginUser, registerUser } from '../lib/api';
+import type { User } from '../types/qa';
+
+interface AuthViewProps {
+  onAuthenticated: (user: User) => void;
+  darkMode: boolean;
+  onToggleDark: () => void;
+}
+
+export function AuthView({ onAuthenticated, darkMode, onToggleDark }: AuthViewProps) {
+  const [mode, setMode] = useState<'login' | 'register'>('login');
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [targetLevel, setTargetLevel] = useState('senior');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setLoading(true);
+    try {
+      const res =
+        mode === 'login'
+          ? await loginUser({ email, password })
+          : await registerUser({ name, email, password, targetLevel });
+      onAuthenticated(res.user);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No pudimos completar la solicitud.');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleDemoLogin() {
+    setError(null);
+    setLoading(true);
+    try {
+      const res = await loginUser({ email: 'demo@learningqa.dev', password: 'QA2026!' });
+      onAuthenticated(res.user);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Error entrando con cuenta demo.');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  const highlights = [
+    {
+      icon: Bug,
+      title: 'De Básico a Senior QA',
+      desc: '4 niveles progresivos: Fundamentos, APIs & SQL, Playwright & CI/CD, Performance & Estrategia.',
+    },
+    {
+      icon: FlaskConical,
+      title: '12 Laboratorios En Vivo',
+      desc: 'Bug Hunt, API Playground real, consola SQLite, inspector de selectores y simulador de carga.',
+    },
+    {
+      icon: Code2,
+      title: 'Guía y URLs de Herramientas',
+      desc: 'Enlaces oficiales para descargar Postman, Playwright, k6, DBeaver, OWASP ZAP y más.',
+    },
+    {
+      icon: Award,
+      title: 'Progreso Guardado por Usuario',
+      desc: 'Tu avance, XP, notas personales y calificaciones de quizzes quedan guardados en tu cuenta.',
+    },
+  ];
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-indigo-50/40 to-emerald-50/30 dark:from-[#090d16] dark:via-[#0f172a] dark:to-[#090d16] flex flex-col">
+      <header className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <div className="h-10 w-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-lg shadow-indigo-500/25">
+            <ShieldCheck className="h-6 w-6" />
+          </div>
+          <div>
+            <span className="font-extrabold text-lg tracking-tight text-slate-900 dark:text-white">
+              Learning About QA
+            </span>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Academia Interactiva de Calidad de Software
+            </p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={onToggleDark}
+          aria-label="Cambiar tema claro u oscuro"
+          className="p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition"
+        >
+          {darkMode ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
+        </button>
+      </header>
+
+      <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-12 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
+        {/* Left Hero */}
+        <div className="lg:col-span-7 space-y-8">
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-indigo-100 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300 text-xs font-semibold border border-indigo-200 dark:border-indigo-800">
+            <Sparkles className="h-3.5 w-3.5" />
+            Ruta completa: Trainee → Junior → Mid → Automation → Senior QA
+          </div>
+
+          <div className="space-y-4">
+            <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-slate-900 dark:text-white leading-tight">
+              Aprende QA practicando{' '}
+              <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-600 to-emerald-500 dark:from-indigo-400 dark:to-emerald-400">
+                en escenarios reales
+              </span>
+            </h1>
+            <p className="text-base sm:text-lg text-slate-600 dark:text-slate-300 max-w-2xl leading-relaxed">
+              Domina desde cómo redactar tu primer caso de prueba y cazar bugs, hasta automatizar
+              con Playwright, auditar SQL/APIs, configurar CI/CD y liderar estrategia de calidad
+              Senior.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {highlights.map((item) => {
+              const Icon = item.icon;
+              return (
+                <div
+                  key={item.title}
+                  className="p-4 rounded-2xl bg-white/80 dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-800 shadow-sm backdrop-blur-sm"
+                >
+                  <div className="flex items-start gap-3">
+                    <div className="p-2 rounded-lg bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400 shrink-0">
+                      <Icon className="h-5 w-5" />
+                    </div>
+                    <div>
+                      <h3 className="font-bold text-sm text-slate-900 dark:text-white">
+                        {item.title}
+                      </h3>
+                      <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 leading-relaxed">
+                        {item.desc}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Right Auth Card */}
+        <div className="lg:col-span-5">
+          <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-xl shadow-slate-200/60 dark:shadow-black/40 p-6 sm:p-8">
+            <div className="flex rounded-xl bg-slate-100 dark:bg-slate-800 p-1 mb-6">
+              <button
+                type="button"
+                onClick={() => {
+                  setMode('login');
+                  setError(null);
+                }}
+                className={`flex-1 py-2.5 text-sm font-semibold rounded-lg transition ${
+                  mode === 'login'
+                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
+                    : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'
+                }`}
+              >
+                Iniciar Sesión
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMode('register');
+                  setError(null);
+                }}
+                className={`flex-1 py-2.5 text-sm font-semibold rounded-lg transition ${
+                  mode === 'register'
+                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
+                    : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'
+                }`}
+              >
+                Crear Cuenta
+              </button>
+            </div>
+
+            <div className="mb-5">
+              <h2 className="text-xl font-bold text-slate-900 dark:text-white">
+                {mode === 'login' ? '¡Bienvenido de vuelta!' : 'Comienza tu ruta QA'}
+              </h2>
+              <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+                {mode === 'login'
+                  ? 'Inicia sesión para ver tu progreso, laboratorios y notas guardadas.'
+                  : 'Crea tu perfil gratuito para registrar cada módulo completado.'}
+              </p>
+            </div>
+
+            {error && (
+              <div
+                role="alert"
+                className="mb-4 p-3 rounded-xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-sm"
+              >
+                {error}
+              </div>
+            )}
+
+            <form onSubmit={handleSubmit} className="space-y-4">
+              {mode === 'register' && (
+                <div>
+                  <label
+                    htmlFor="auth-name"
+                    className="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-1.5"
+                  >
+                    Nombre completo
+                  </label>
+                  <div className="relative">
+                    <UserIcon className="h-4 w-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      id="auth-name"
+                      type="text"
+                      required
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      placeholder="Ej. Ana García"
+                      className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    />
+                  </div>
+                </div>
+              )}
+
+              <div>
+                <label
+                  htmlFor="auth-email"
+                  className="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-1.5"
+                >
+                  Correo electrónico
+                </label>
+                <div className="relative">
+                  <Mail className="h-4 w-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    id="auth-email"
+                    type="email"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="tu@correo.com"
+                    className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="auth-password"
+                  className="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-1.5"
+                >
+                  Contraseña
+                </label>
+                <div className="relative">
+                  <Lock className="h-4 w-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    id="auth-password"
+                    type="password"
+                    required
+                    minLength={6}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Mínimo 6 caracteres"
+                    className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  />
+                </div>
+              </div>
+
+              {mode === 'register' && (
+                <div>
+                  <label
+                    htmlFor="auth-goal"
+                    className="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-1.5"
+                  >
+                    Meta profesional
+                  </label>
+                  <select
+                    id="auth-goal"
+                    value={targetLevel}
+                    onChange={(e) => setTargetLevel(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  >
+                    <option value="junior">Conseguir mi primer rol QA Junior</option>
+                    <option value="automation">Convertirme en QA Automation Engineer</option>
+                    <option value="senior">Alcanzar nivel Senior / Lead QA</option>
+                  </select>
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={loading}
+                className="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white font-semibold text-sm shadow-lg shadow-indigo-500/25 transition flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <Rocket className="h-4 w-4" />
+                {loading
+                  ? 'Procesando...'
+                  : mode === 'login'
+                    ? 'Entrar a mi Academia'
+                    : 'Crear Cuenta y Empezar'}
+              </button>
+            </form>
+
+            <div className="mt-5 pt-5 border-t border-slate-200 dark:border-slate-800">
+              <button
+                type="button"
+                disabled={loading}
+                onClick={handleDemoLogin}
+                className="w-full py-2.5 px-4 rounded-xl border border-emerald-300 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-950/80 text-emerald-800 dark:text-emerald-300 text-xs font-semibold transition flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <CheckCircle2 className="h-4 w-4" />
+                Probar al instante con Cuenta Demo (demo@learningqa.dev)
+              </button>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+  );
+}
