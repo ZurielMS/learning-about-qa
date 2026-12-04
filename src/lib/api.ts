@@ -79,6 +79,29 @@ export async function logoutUser(): Promise<void> {
   }
 }
 
+export async function requestPasswordReset(email: string): Promise<{
+  ok: boolean;
+  sentViaEmail: boolean;
+  demoCode?: string;
+  message: string;
+}> {
+  return apiFetch('/api/auth/forgot-password', {
+    method: 'POST',
+    body: JSON.stringify({ email }),
+  });
+}
+
+export async function confirmPasswordReset(payload: {
+  email: string;
+  code: string;
+  newPassword: string;
+}): Promise<{ ok: boolean; message: string }> {
+  return apiFetch('/api/auth/reset-password', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
 export async function fetchCurrentUser(): Promise<User | null> {
   try {
     const data = await apiFetch<{ user: User }>('/api/auth/me');

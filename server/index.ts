@@ -123,6 +123,130 @@ app.post('/api/auth/logout', (_req, res) => {
   res.json({ ok: true });
 });
 
+app.post('/api/auth/forgot-password', async (req, res) => {
+  const cleanEmail = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+    res.status(400).json({ error: 'Ingresa un correo electrónico válido.' });
+    return;
+  }
+  if (cleanEmail === 'demo@learningqa.dev') {
+    res.status(400).json({
+      error: 'La cuenta demo pública no puede cambiar su contraseña. Registra tu propia cuenta para probar la recuperación.',
+    });
+    return;
+  }
+
+  try {
+    const db = await getDb();
+    const user = await db.findUserByEmail(cleanEmail);
+    const resendKey = process.env.RESEND_API_KEY;
+
+    if (!user) {
+      if (resendKey) {
+        res.json({
+          ok: true,
+          sentViaEmail: true,
+          message: 'Si el correo está registrado, enviamos un código de recuperación.',
+        });
+        return;
+      }
+      res.status(404).json({ error: 'No encontramos ninguna cuenta registrada con ese correo.' });
+      return;
+    }
+
+    const code = String(crypto.randomInt(100000, 999999));
+    const codeHash = crypto.createHash('sha256').update(code).digest('hex');
+    const expiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString();
+
+    await db.createPasswordReset({
+      id: crypto.randomUUID(),
+      user_id: user.id,
+      code_hash: codeHash,
+      expires_at: expiresAt,
+      created_at: new Date().toISOString(),
+    });
+
+    if (resendKey) {
+      const fromEmail = process.env.RESEND_FROM || 'Learning About QA <onboarding@resend.dev>';
+      const mailRes = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${resendKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          from: fromEmail,
+          to: [user.email],
+          subject: 'Código de recuperación - Learning About QA',
+          html: `<p>Hola ${user.name},</p><p>Tu código de recuperación es: <strong>${code}</strong></p><p>Expira en 15 minutos.</p>`,
+        }),
+      });
+      if (!mailRes.ok) {
+        res.status(502).json({ error: 'No se pudo enviar el correo de recuperación.' });
+        return;
+      }
+      res.json({
+        ok: true,
+        sentViaEmail: true,
+        message: 'Enviamos un código de 6 dígitos a tu correo electrónico.',
+      });
+      return;
+    }
+
+    res.json({
+      ok: true,
+      sentViaEmail: false,
+      demoCode: code,
+      message: 'Código generado (modo sin servidor SMTP configurado).',
+    });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Error generando recuperación.' });
+  }
+});
+
+app.post('/api/auth/reset-password', async (req, res) => {
+  const cleanEmail = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+  const cleanCode = typeof req.body?.code === 'string' ? req.body.code.trim() : '';
+  const newPassword = typeof req.body?.newPassword === 'string' ? req.body.newPassword : '';
+
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+    res.status(400).json({ error: 'Ingresa un correo electrónico válido.' });
+    return;
+  }
+  if (!/^\d{6}$/.test(cleanCode)) {
+    res.status(400).json({ error: 'Ingresa el código de 6 dígitos.' });
+    return;
+  }
+  if (newPassword.length < 6) {
+    res.status(400).json({ error: 'La nueva contraseña debe tener al menos 6 caracteres.' });
+    return;
+  }
+
+  try {
+    const db = await getDb();
+    const user = await db.findUserByEmail(cleanEmail);
+    if (!user) {
+      res.status(400).json({ error: 'Código inválido o expirado.' });
+      return;
+    }
+
+    const codeHash = crypto.createHash('sha256').update(cleanCode).digest('hex');
+    const valid = await db.consumePasswordReset(user.id, codeHash);
+    if (!valid) {
+      res.status(400).json({ error: 'El código es incorrecto o ya expiró. Solicita uno nuevo.' });
+      return;
+    }
+
+    await db.updateUserPassword(user.id, hashPassword(newPassword));
+    res.json({
+      ok: true,
+      message: '¡Contraseña actualizada! Ya puedes iniciar sesión con tu nueva contraseña.',
+    });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Error restableciendo contraseña.' });
+  }
+});
+
 app.get('/api/auth/me', requireAuth, async (req: AuthenticatedRequest, res) => {
   try {
     const db = await getDb();

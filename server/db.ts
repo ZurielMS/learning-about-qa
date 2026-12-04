@@ -28,6 +28,15 @@ interface DbAdapter {
   findUserByEmail(email: string): Promise<UserRecord | null>;
   findUserById(id: string): Promise<UserRecord | null>;
   createUser(user: UserRecord): Promise<UserRecord>;
+  updateUserPassword(userId: string, passwordHash: string): Promise<void>;
+  createPasswordReset(record: {
+    id: string;
+    user_id: string;
+    code_hash: string;
+    expires_at: string;
+    created_at: string;
+  }): Promise<void>;
+  consumePasswordReset(userId: string, codeHash: string): Promise<boolean>;
   getProgressByUser(userId: string): Promise<ProgressRecord[]>;
   upsertProgress(record: Omit<ProgressRecord, 'updated_at'> & { updated_at?: string }): Promise<ProgressRecord>;
 }
@@ -65,6 +74,16 @@ function createPgAdapter(connectionString: string): DbAdapter {
           PRIMARY KEY (user_id, lesson_id)
         );
       `);
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS password_resets (
+          id TEXT PRIMARY KEY,
+          user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          code_hash TEXT NOT NULL,
+          expires_at TEXT NOT NULL,
+          used BOOLEAN NOT NULL DEFAULT FALSE,
+          created_at TEXT NOT NULL
+        );
+      `);
     },
     async findUserByEmail(email: string) {
       const { rows } = await pool.query<UserRecord>(
@@ -86,6 +105,34 @@ function createPgAdapter(connectionString: string): DbAdapter {
         [user.id, user.name, user.email.toLowerCase(), user.password_hash, user.target_level, user.created_at]
       );
       return user;
+    },
+    async updateUserPassword(userId: string, passwordHash: string) {
+      await pool.query('UPDATE users SET password_hash = $1 WHERE id = $2', [passwordHash, userId]);
+    },
+    async createPasswordReset(record) {
+      await pool.query('UPDATE password_resets SET used = TRUE WHERE user_id = $1 AND used = FALSE', [
+        record.user_id,
+      ]);
+      await pool.query(
+        'INSERT INTO password_resets (id, user_id, code_hash, expires_at, used, created_at) VALUES ($1, $2, $3, $4, FALSE, $5)',
+        [record.id, record.user_id, record.code_hash, record.expires_at, record.created_at]
+      );
+    },
+    async consumePasswordReset(userId: string, codeHash: string) {
+      const now = new Date().toISOString();
+      const { rows } = await pool.query<{ id: string }>(
+        `UPDATE password_resets
+         SET used = TRUE
+         WHERE id = (
+           SELECT id FROM password_resets
+           WHERE user_id = $1 AND code_hash = $2 AND used = FALSE AND expires_at > $3
+           ORDER BY created_at DESC
+           LIMIT 1
+         )
+         RETURNING id`,
+        [userId, codeHash, now]
+      );
+      return rows.length > 0;
     },
     async getProgressByUser(userId: string) {
       const { rows } = await pool.query<{
@@ -161,6 +208,15 @@ async function createSqliteAdapter(): Promise<DbAdapter> {
           PRIMARY KEY (user_id, lesson_id),
           FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
         );
+        CREATE TABLE IF NOT EXISTS password_resets (
+          id TEXT PRIMARY KEY,
+          user_id TEXT NOT NULL,
+          code_hash TEXT NOT NULL,
+          expires_at TEXT NOT NULL,
+          used INTEGER NOT NULL DEFAULT 0,
+          created_at TEXT NOT NULL,
+          FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+        );
       `);
     },
     async findUserByEmail(email: string) {
@@ -191,6 +247,33 @@ async function createSqliteAdapter(): Promise<DbAdapter> {
         user.created_at
       );
       return user;
+    },
+    async updateUserPassword(userId: string, passwordHash: string) {
+      db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(passwordHash, userId);
+    },
+    async createPasswordReset(record) {
+      db.prepare('UPDATE password_resets SET used = 1 WHERE user_id = ? AND used = 0').run(
+        record.user_id
+      );
+      db.prepare(
+        'INSERT INTO password_resets (id, user_id, code_hash, expires_at, used, created_at) VALUES (?, ?, ?, ?, 0, ?)'
+      ).run(record.id, record.user_id, record.code_hash, record.expires_at, record.created_at);
+    },
+    async consumePasswordReset(userId: string, codeHash: string) {
+      const now = new Date().toISOString();
+      const row = db
+        .prepare(
+          `SELECT id FROM password_resets
+           WHERE user_id = ? AND code_hash = ? AND used = 0 AND expires_at > ?
+           ORDER BY created_at DESC
+           LIMIT 1`
+        )
+        .get(userId, codeHash, now) as { id: string } | undefined;
+      if (!row) return false;
+      const result = db
+        .prepare('UPDATE password_resets SET used = 1 WHERE id = ? AND used = 0')
+        .run(row.id);
+      return Number(result.changes) > 0;
     },
     async getProgressByUser(userId: string) {
       const rows = db
