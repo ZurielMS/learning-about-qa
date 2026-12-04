@@ -31,15 +31,17 @@ npm run build
 npm start
 ```
 
-## Publicar en Render
+## Publicar en Render (con PostgreSQL en Neon)
 
-Incluye `render.yaml` listo para Blueprint o despliegue manual como **Web Service** de Node.js + **PostgreSQL** gratuito.
+Incluye `render.yaml` listo para Blueprint o despliegue manual como **Web Service** de Node.js conectado a tu base PostgreSQL en **Neon**.
 
-1. Sube este repositorio a GitHub / GitLab.
-2. En [Render](https://render.com) elige **New + → Blueprint** (conecta tu repo para usar `render.yaml`) **o** **New + → Web Service**:
+1. En [Neon Console](https://console.neon.tech), crea un proyecto nuevo (o una nueva base de datos `learning_about_qa` dentro de tu proyecto para no mezclar tablas) y copia su **Connection string** (`postgresql://...`).
+2. En [Render](https://dashboard.render.com) elige **New + → Blueprint** (conecta tu repo `learning-about-qa`) **o** **New + → Web Service**:
    - **Runtime**: `Node`
    - **Build Command**: `npm ci && npm run build`
    - **Start Command**: `npm start`
    - **Health Check Path**: `/api/health`
-3. Agrega un **PostgreSQL** gratuito en Render y copia su *Internal Database URL* en la variable de entorno `DATABASE_URL` del Web Service.
-4. Agrega `NODE_ENV=production` y `SESSION_SECRET` (cualquier cadena larga aleatoria).
+3. Configura las variables de entorno en Render:
+   - `NODE_ENV` = `production`
+   - `SESSION_SECRET` = *(generado automáticamente en Blueprint o una cadena larga aleatoria)*
+   - `DATABASE_URL` = *(tu Connection string de Neon)*
