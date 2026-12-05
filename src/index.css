@@ -96,6 +96,59 @@
   }
 }
 
+@keyframes kitty-sad {
+  0%, 100% {
+    transform: translateY(1px) rotate(0deg);
+  }
+  35% {
+    transform: translateY(3px) rotate(-3deg);
+  }
+  70% {
+    transform: translateY(3px) rotate(2deg);
+  }
+}
+
+@keyframes kitty-excited {
+  0%, 100% {
+    transform: translateY(0px) scale(1) rotate(0deg);
+  }
+  25% {
+    transform: translateY(-7px) scale(1.07) rotate(-4deg);
+  }
+  50% {
+    transform: translateY(-2px) scale(1.02) rotate(0deg);
+  }
+  75% {
+    transform: translateY(-7px) scale(1.07) rotate(4deg);
+  }
+}
+
+@keyframes kitty-tear {
+  0% {
+    opacity: 0;
+    transform: translateY(0px);
+  }
+  30% {
+    opacity: 0.95;
+    transform: translateY(2px);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(9px);
+  }
+}
+
+@keyframes kitty-sparkle {
+  0%, 100% {
+    opacity: 0.35;
+    transform: scale(0.8) rotate(0deg);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.15) rotate(12deg);
+  }
+}
+
 .animate-kitty-bob {
   animation: kitty-bob 2.6s ease-in-out infinite;
 }
@@ -130,6 +183,22 @@
   animation: kitty-zzz 2.4s ease-in-out infinite;
 }
 
+.animate-kitty-sad {
+  animation: kitty-sad 2.4s ease-in-out infinite;
+}
+
+.animate-kitty-excited {
+  animation: kitty-excited 0.95s ease-in-out infinite;
+}
+
+.animate-kitty-tear {
+  animation: kitty-tear 1.8s ease-in infinite;
+}
+
+.animate-kitty-sparkle {
+  animation: kitty-sparkle 1.1s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-kitty-bob,
   .animate-kitty-tail,
@@ -137,7 +206,11 @@
   .animate-kitty-blink,
   .animate-kitty-purr,
   .animate-kitty-float,
-  .animate-kitty-zzz {
+  .animate-kitty-zzz,
+  .animate-kitty-sad,
+  .animate-kitty-excited,
+  .animate-kitty-tear,
+  .animate-kitty-sparkle {
     animation: none;
   }
 }

@@ -13,12 +13,13 @@ import { PracticeFeedback } from '../PracticeFeedback';
 interface LabProps {
   completed: boolean;
   onComplete: () => void;
+  onOutcome?: (outcome: 'sad' | 'excited' | null) => void;
 }
 
 // =========================================================================
 // LAB 7: Live DOM Selector & Locator Stability Tester
 // =========================================================================
-export function LocatorLab({ completed, onComplete }: LabProps) {
+export function LocatorLab({ completed, onComplete, onOutcome }: LabProps) {
   const domRef = useRef<HTMLDivElement>(null);
   const [selector, setSelector] = useState('[data-testid="submit-order"]');
   const [matchCount, setMatchCount] = useState(0);
@@ -64,10 +65,15 @@ export function LocatorLab({ completed, onComplete }: LabProps) {
   }, [selector]);
 
   useEffect(() => {
-    if (solved.length >= 3 && !completed) {
-      onComplete();
+    if (solved.length >= 3) {
+      onOutcome?.('excited');
+      if (!completed) onComplete();
+    } else if (error || (selector.trim() && (matchCount !== 1 || isBrittle))) {
+      onOutcome?.('sad');
+    } else {
+      onOutcome?.(null);
     }
-  }, [solved, completed, onComplete]);
+  }, [solved.length, completed, onComplete, onOutcome, error, selector, matchCount]);
 
   const isBrittle =
     selector.includes('nth-child') ||
@@ -230,7 +236,7 @@ export function LocatorLab({ completed, onComplete }: LabProps) {
 // =========================================================================
 // LAB 8: Playwright + POM Refactor Builder
 // =========================================================================
-export function PlaywrightBuilderLab({ completed, onComplete }: LabProps) {
+export function PlaywrightBuilderLab({ completed, onComplete, onOutcome }: LabProps) {
   const steps = [
     {
       id: 'p1',
@@ -292,7 +298,12 @@ export function PlaywrightBuilderLab({ completed, onComplete }: LabProps) {
     const next = { ...selected, [stepId]: idx };
     setSelected(next);
     if (steps.every((s) => next[s.id] === s.correct)) {
+      onOutcome?.('excited');
       onComplete();
+    } else if (steps.some((s) => next[s.id] !== undefined && next[s.id] !== s.correct)) {
+      onOutcome?.('sad');
+    } else {
+      onOutcome?.(null);
     }
   }
 
@@ -358,7 +369,7 @@ export function PlaywrightBuilderLab({ completed, onComplete }: LabProps) {
 // =========================================================================
 // LAB 9: CI/CD GitHub Actions Debugger
 // =========================================================================
-export function CicdDebuggerLab({ completed, onComplete }: LabProps) {
+export function CicdDebuggerLab({ completed, onComplete, onOutcome }: LabProps) {
   const issues = [
     {
       id: 'ci1',
@@ -412,7 +423,12 @@ export function CicdDebuggerLab({ completed, onComplete }: LabProps) {
     const next = { ...fixes, [id]: val };
     setFixes(next);
     if (issues.every((i) => next[i.id] === i.fix)) {
+      onOutcome?.('excited');
       onComplete();
+    } else if (issues.some((i) => next[i.id] !== undefined && next[i.id] !== i.fix)) {
+      onOutcome?.('sad');
+    } else {
+      onOutcome?.(null);
     }
   }
 
@@ -494,7 +510,7 @@ export function CicdDebuggerLab({ completed, onComplete }: LabProps) {
 // =========================================================================
 // LAB 10: Performance Load Simulator
 // =========================================================================
-export function PerfSimulatorLab({ completed, onComplete }: LabProps) {
+export function PerfSimulatorLab({ completed, onComplete, onOutcome }: LabProps) {
   const [vus, setVus] = useState(150);
   const [dbPool, setDbPool] = useState(50);
   const [diagnosis, setDiagnosis] = useState('');
@@ -528,6 +544,7 @@ export function PerfSimulatorLab({ completed, onComplete }: LabProps) {
         message:
           'Al aumentar el `Pool de Conexiones BD` o controlar la concurrencia, la latencia p95 regresa por debajo del SLA (< 400ms) y el Error Rate vuelve a 0.1%.',
       });
+      onOutcome?.('excited');
       onComplete();
     } else if (choice === 'css') {
       setFeedback({
@@ -538,6 +555,7 @@ export function PerfSimulatorLab({ completed, onComplete }: LabProps) {
         howToImprove:
           'Correlaciona los controles del simulador: pon VUs=600 y Pool=50, luego sube el Pool a 100 y observa qué variable desbloquea la latencia p95 y el Throughput.',
       });
+      onOutcome?.('sad');
     } else {
       setFeedback({
         status: 'error',
@@ -547,6 +565,7 @@ export function PerfSimulatorLab({ completed, onComplete }: LabProps) {
         howToImprove:
           'Analiza la curva de saturación: un fallo que aparece únicamente al superar cierto umbral de carga simultánea apunta a un recurso finito de backend (como conexiones de BD).',
       });
+      onOutcome?.('sad');
     }
   }
 
@@ -663,7 +682,7 @@ export function PerfSimulatorLab({ completed, onComplete }: LabProps) {
 // =========================================================================
 // LAB 11: OWASP Security & WCAG Accessibility Audit
 // =========================================================================
-export function SecurityAuditLab({ completed, onComplete }: LabProps) {
+export function SecurityAuditLab({ completed, onComplete, onOutcome }: LabProps) {
   const cases = [
     {
       id: 'sec1',
@@ -725,7 +744,12 @@ export function SecurityAuditLab({ completed, onComplete }: LabProps) {
     const next = { ...picks, [id]: idx };
     setPicks(next);
     if (cases.every((c) => next[c.id] === c.correct)) {
+      onOutcome?.('excited');
       onComplete();
+    } else if (cases.some((c) => next[c.id] !== undefined && next[c.id] !== c.correct)) {
+      onOutcome?.('sad');
+    } else {
+      onOutcome?.(null);
     }
   }
 
@@ -790,7 +814,7 @@ export function SecurityAuditLab({ completed, onComplete }: LabProps) {
 // =========================================================================
 // LAB 12: Senior QA Lead Decision Simulator
 // =========================================================================
-export function SeniorDecisionLab({ completed, onComplete }: LabProps) {
+export function SeniorDecisionLab({ completed, onComplete, onOutcome }: LabProps) {
   const cases = [
     {
       id: 'd1',
@@ -833,7 +857,12 @@ export function SeniorDecisionLab({ completed, onComplete }: LabProps) {
     const next = { ...picks, [id]: idx };
     setPicks(next);
     if (cases.every((c) => next[c.id] === c.correct)) {
+      onOutcome?.('excited');
       onComplete();
+    } else if (cases.some((c) => next[c.id] !== undefined && next[c.id] !== c.correct)) {
+      onOutcome?.('sad');
+    } else {
+      onOutcome?.(null);
     }
   }
 

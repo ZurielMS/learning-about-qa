@@ -4,7 +4,7 @@ import { LEVELS } from '../data/curriculum';
 import type { LevelUnlockStatus } from '../lib/progression';
 import type { LevelId } from '../types/qa';
 
-export type KittyMood = 'sleeping' | 'idle' | 'happy' | 'cheering';
+export type KittyMood = 'sleeping' | 'idle' | 'happy' | 'cheering' | 'sad' | 'excited';
 
 interface KittyProfile {
   name: string;
@@ -108,22 +108,44 @@ export function KittyAvatar({
 }: KittyAvatarProps) {
   const profile = KITTY_PROFILES[level];
   const isSleeping = mood === 'sleeping';
-  const isHappy = mood === 'happy' || petting;
+  const isSad = mood === 'sad';
+  const isExcited = mood === 'excited';
+  const isHappy = mood === 'happy' || isExcited || petting;
 
   const sizeClass =
     size === 'sm' ? 'w-11 h-11' : size === 'lg' ? 'w-20 h-20' : 'w-16 h-16';
 
+  const containerAnimation = petting
+    ? 'animate-kitty-purr'
+    : isSad
+      ? 'animate-kitty-sad'
+      : isExcited
+        ? 'animate-kitty-excited'
+        : isSleeping
+          ? ''
+          : 'animate-kitty-bob';
+
   return (
     <div
-      className={`relative inline-flex items-center justify-center select-none ${sizeClass} ${
-        petting ? 'animate-kitty-purr' : isSleeping ? '' : 'animate-kitty-bob'
-      }`}
+      className={`relative inline-flex items-center justify-center select-none ${sizeClass} ${containerAnimation}`}
     >
-      {/* Floating heart when petted or happy */}
-      {petting && (
+      {/* Floating heart when petted or excited */}
+      {(petting || isExcited) && (
         <span className="absolute -top-2 right-0 text-rose-500 animate-kitty-float pointer-events-none">
           <Heart className="w-4 h-4 fill-rose-500" />
         </span>
+      )}
+
+      {/* Sparkles around kitty when excited */}
+      {isExcited && (
+        <>
+          <span className="absolute -top-2 -left-1 text-amber-400 animate-kitty-sparkle pointer-events-none">
+            <Sparkles className="w-3.5 h-3.5" />
+          </span>
+          <span className="absolute top-1 -right-2 text-amber-400 animate-kitty-sparkle pointer-events-none">
+            <Sparkles className="w-3 h-3" />
+          </span>
+        </>
       )}
 
       {/* Floating Zzz when sleeping */}
@@ -140,12 +162,16 @@ export function KittyAvatar({
       >
         {/* Tail */}
         <path
-          d="M 67 74 Q 86 68 82 50 Q 80 43 75 47"
+          d={
+            isSad
+              ? 'M 67 78 Q 80 82 82 74'
+              : 'M 67 74 Q 86 68 82 50 Q 80 43 75 47'
+          }
           fill="none"
           stroke={profile.furSecondary}
           strokeWidth="7"
           strokeLinecap="round"
-          className={isSleeping ? '' : 'animate-kitty-tail'}
+          className={isSleeping || isSad ? '' : 'animate-kitty-tail'}
         />
 
         {/* Crown for Senior Astro */}
@@ -175,12 +201,31 @@ export function KittyAvatar({
         {/* Collar bell / badge */}
         <circle cx="48" cy="62" r="3.8" fill="#FBBF24" stroke="#92400E" strokeWidth="1" />
 
-        {/* Paws */}
-        <ellipse cx="37" cy="84" rx="6" ry="4" fill={profile.furMain} stroke={profile.furSecondary} strokeWidth="1.2" />
-        <ellipse cx="59" cy="84" rx="6" ry="4" fill={profile.furMain} stroke={profile.furSecondary} strokeWidth="1.2" />
+        {/* Paws (raised slightly when excited) */}
+        <ellipse
+          cx="37"
+          cy={isExcited ? 80 : 84}
+          rx="6"
+          ry="4"
+          fill={profile.furMain}
+          stroke={profile.furSecondary}
+          strokeWidth="1.2"
+        />
+        <ellipse
+          cx="59"
+          cy={isExcited ? 80 : 84}
+          rx="6"
+          ry="4"
+          fill={profile.furMain}
+          stroke={profile.furSecondary}
+          strokeWidth="1.2"
+        />
 
-        {/* Left Ear */}
-        <g className={isSleeping ? '' : 'animate-kitty-ear'}>
+        {/* Left Ear (droops when sad) */}
+        <g
+          className={isSleeping || isSad ? '' : 'animate-kitty-ear'}
+          transform={isSad ? 'rotate(-16 32 30)' : undefined}
+        >
           <path
             d="M 25 36 L 22 14 L 40 26 Z"
             fill={profile.furMain}
@@ -191,15 +236,17 @@ export function KittyAvatar({
           <path d="M 27 32 L 25 19 L 36 27 Z" fill={profile.earInner} />
         </g>
 
-        {/* Right Ear */}
-        <path
-          d="M 71 36 L 74 14 L 56 26 Z"
-          fill={profile.furMain}
-          stroke={profile.furSecondary}
-          strokeWidth="1.8"
-          strokeLinejoin="round"
-        />
-        <path d="M 69 32 L 71 19 L 60 27 Z" fill={profile.earInner} />
+        {/* Right Ear (droops when sad) */}
+        <g transform={isSad ? 'rotate(16 64 30)' : undefined}>
+          <path
+            d="M 71 36 L 74 14 L 56 26 Z"
+            fill={profile.furMain}
+            stroke={profile.furSecondary}
+            strokeWidth="1.8"
+            strokeLinejoin="round"
+          />
+          <path d="M 69 32 L 71 19 L 60 27 Z" fill={profile.earInner} />
+        </g>
 
         {/* Head */}
         <ellipse
@@ -235,10 +282,37 @@ export function KittyAvatar({
             <path d="M 34 40 Q 38 43 42 40" />
             <path d="M 54 40 Q 58 43 62 40" />
           </g>
+        ) : isSad ? (
+          <g>
+            {/* Worried eyebrows */}
+            <path
+              d="M 32 35 L 42 32"
+              stroke="#334155"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+            />
+            <path
+              d="M 64 35 L 54 32"
+              stroke="#334155"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+            />
+            {/* Sad watery eyes */}
+            <circle cx="38" cy="41" r="3.9" fill="#1E293B" />
+            <circle cx="58" cy="41" r="3.9" fill="#1E293B" />
+            <circle cx="36.8" cy="39.5" r="1.5" fill="#FFFFFF" />
+            <circle cx="56.8" cy="39.5" r="1.5" fill="#FFFFFF" />
+            {/* Teardrop */}
+            <path
+              d="M 34 45 C 32 48 32 51 34 51 C 36 51 36 48 34 45 Z"
+              fill="#38BDF8"
+              className="animate-kitty-tear"
+            />
+          </g>
         ) : isHappy ? (
-          <g stroke="#1E293B" strokeWidth="2.4" strokeLinecap="round" fill="none">
-            <path d="M 34 41 Q 38 36 42 41" />
-            <path d="M 54 41 Q 58 36 62 41" />
+          <g stroke="#1E293B" strokeWidth="2.5" strokeLinecap="round" fill="none">
+            <path d="M 33 41 Q 38 35 43 41" />
+            <path d="M 53 41 Q 58 35 63 41" />
           </g>
         ) : (
           <g className="animate-kitty-blink">
@@ -250,29 +324,61 @@ export function KittyAvatar({
         )}
 
         {/* Cheeks */}
-        <ellipse cx="29" cy="46" rx="4" ry="2.3" fill="#FB7185" opacity={isHappy ? '0.65' : '0.35'} />
-        <ellipse cx="67" cy="46" rx="4" ry="2.3" fill="#FB7185" opacity={isHappy ? '0.65' : '0.35'} />
+        <ellipse
+          cx="29"
+          cy="46"
+          rx="4"
+          ry="2.3"
+          fill="#FB7185"
+          opacity={isSad ? '0.18' : isHappy ? '0.75' : '0.35'}
+        />
+        <ellipse
+          cx="67"
+          cy="46"
+          rx="4"
+          ry="2.3"
+          fill="#FB7185"
+          opacity={isSad ? '0.18' : isHappy ? '0.75' : '0.35'}
+        />
 
         {/* Nose & Mouth */}
         <polygon points="46,44 50,44 48,46.8" fill="#FB7185" />
-        <path
-          d={
-            mood === 'cheering'
-              ? 'M 44 48 Q 48 53 52 48'
-              : 'M 43 48 Q 45.5 51 48 48 Q 50.5 51 53 48'
-          }
-          fill="none"
-          stroke="#334155"
-          strokeWidth="1.8"
-          strokeLinecap="round"
-        />
+        {isSad ? (
+          <path
+            d="M 43 52 Q 48 47.5 53 52"
+            fill="none"
+            stroke="#334155"
+            strokeWidth="2"
+            strokeLinecap="round"
+          />
+        ) : isExcited ? (
+          <path
+            d="M 43 47.5 Q 48 55 53 47.5 Z"
+            fill="#FB7185"
+            stroke="#334155"
+            strokeWidth="1.5"
+            strokeLinejoin="round"
+          />
+        ) : (
+          <path
+            d={
+              mood === 'cheering'
+                ? 'M 44 48 Q 48 53 52 48'
+                : 'M 43 48 Q 45.5 51 48 48 Q 50.5 51 53 48'
+            }
+            fill="none"
+            stroke="#334155"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+          />
+        )}
 
         {/* Whiskers */}
         <g stroke="#64748B" strokeWidth="1.3" strokeLinecap="round" opacity="0.75">
-          <line x1="17" y1="41" x2="26" y2="43" />
-          <line x1="17" y1="46" x2="26" y2="46" />
-          <line x1="70" y1="43" x2="79" y2="41" />
-          <line x1="70" y1="46" x2="79" y2="46" />
+          <line x1="17" y1={isSad ? '44' : '41'} x2="26" y2="43" />
+          <line x1="17" y1={isSad ? '49' : '46'} x2="26" y2="46" />
+          <line x1="70" y1="43" x2="79" y2={isSad ? '44' : '41'} />
+          <line x1="70" y1="46" x2="79" y2={isSad ? '49' : '46'} />
         </g>
       </svg>
     </div>
@@ -455,9 +561,14 @@ export function KittySquadPanel({
 interface SidebarKittyBadgeProps {
   levelStatusMap: Record<LevelId, LevelUnlockStatus>;
   percent: number;
+  reactionMood?: 'sad' | 'excited' | null;
 }
 
-export function SidebarKittyBadge({ levelStatusMap, percent }: SidebarKittyBadgeProps) {
+export function SidebarKittyBadge({
+  levelStatusMap,
+  percent,
+  reactionMood = null,
+}: SidebarKittyBadgeProps) {
   const [petted, setPetted] = useState(false);
   const [tipIndex, setTipIndex] = useState<number | null>(null);
   const activeLevel = getActiveKittyLevel(levelStatusMap);
@@ -476,8 +587,32 @@ export function SidebarKittyBadge({ levelStatusMap, percent }: SidebarKittyBadge
     );
   }
 
+  const mood: KittyMood =
+    reactionMood === 'sad'
+      ? 'sad'
+      : reactionMood === 'excited' || percent === 100
+        ? 'excited'
+        : 'idle';
+
+  const subtitle =
+    reactionMood === 'sad'
+      ? 'Miau... revisa el error y reintenta'
+      : reactionMood === 'excited'
+        ? '¡Purrfecto! ¡Qué emoción, miau!'
+        : percent === 100
+          ? '¡100% Senior QA!'
+          : 'Tócame para un tip, miau';
+
   return (
-    <div className={`p-2.5 rounded-xl border ${profile.accentBg} ${profile.accentBorder} space-y-1.5`}>
+    <div
+      className={`p-2.5 rounded-xl border transition ${
+        reactionMood === 'sad'
+          ? 'bg-rose-50/80 dark:bg-rose-950/30 border-rose-200 dark:border-rose-800/80'
+          : reactionMood === 'excited'
+            ? 'bg-emerald-50/90 dark:bg-emerald-950/30 border-emerald-300 dark:border-emerald-700'
+            : `${profile.accentBg} ${profile.accentBorder}`
+      } space-y-1.5`}
+    >
       <button
         type="button"
         onClick={handleClick}
@@ -486,16 +621,21 @@ export function SidebarKittyBadge({ levelStatusMap, percent }: SidebarKittyBadge
       >
         <KittyAvatar
           level={activeLevel}
-          mood={percent === 100 ? 'happy' : 'idle'}
+          mood={mood}
           size="sm"
           petting={petted}
         />
         <div className="min-w-0 flex-1">
           <p className="text-xs font-extrabold text-slate-900 dark:text-white truncate">
-            {profile.name} te acompaña
+            {profile.name}{' '}
+            {reactionMood === 'sad'
+              ? 'está triste'
+              : reactionMood === 'excited'
+                ? '¡está emocionado!'
+                : 'te acompaña'}
           </p>
           <p className="text-[11px] text-slate-600 dark:text-slate-300 truncate">
-            {percent === 100 ? '¡100% Senior QA!' : 'Tócame para un tip, miau'}
+            {subtitle}
           </p>
         </div>
       </button>
@@ -512,14 +652,14 @@ interface LessonKittyBuddyProps {
   level: LevelId;
   isCompleted: boolean;
   isExerciseDone: boolean;
-  hasQuizErrors: boolean;
+  practiceOutcome: 'sad' | 'excited' | null;
 }
 
 export function LessonKittyBuddy({
   level,
   isCompleted,
   isExerciseDone,
-  hasQuizErrors,
+  practiceOutcome,
 }: LessonKittyBuddyProps) {
   const [petted, setPetted] = useState(false);
   const [customCheer, setCustomCheer] = useState<string | null>(null);
@@ -533,19 +673,35 @@ export function LessonKittyBuddy({
 
   useEffect(() => {
     setCustomCheer(null);
-  }, [level]);
+  }, [level, practiceOutcome]);
 
-  const mood: KittyMood = isCompleted || isExerciseDone ? 'happy' : hasQuizErrors ? 'cheering' : 'idle';
+  const mood: KittyMood =
+    practiceOutcome === 'sad'
+      ? 'sad'
+      : practiceOutcome === 'excited' || isCompleted
+        ? 'excited'
+        : isExerciseDone
+          ? 'happy'
+          : 'idle';
+
+  const containerStyle =
+    practiceOutcome === 'sad'
+      ? 'bg-rose-50/90 dark:bg-rose-950/35 border-rose-300 dark:border-rose-800'
+      : practiceOutcome === 'excited'
+        ? 'bg-emerald-50/90 dark:bg-emerald-950/35 border-emerald-300 dark:border-emerald-700 shadow-sm'
+        : `${profile.accentBg} ${profile.accentBorder}`;
 
   const statusText = customCheer
     ? customCheer
-    : isCompleted
-      ? `¡Miau! ${profile.name} celebra que completaste esta lección.`
-      : hasQuizErrors
-        ? `¡Ánimo! Revisa por qué falló el quiz arriba y vuelve a intentar, ¡miau!`
-        : isExerciseDone
-          ? `¡Laboratorio aprobado! Solo falta marcar la lección o terminar el quiz.`
-          : `${profile.name} está estudiando contigo. ¡Tócame para recibir ánimo!`;
+    : practiceOutcome === 'sad'
+      ? `¡Miau... qué triste! ${profile.name} vio un error en tu práctica. Revisa por qué falló y vuelve a intentarlo.`
+      : practiceOutcome === 'excited'
+        ? `¡Súper miau! ${profile.name} está emocionado porque lo resolviste excelente.`
+        : isCompleted
+          ? `¡Miau! ${profile.name} celebra que completaste esta lección.`
+          : isExerciseDone
+            ? `¡Laboratorio aprobado! ${profile.name} está feliz con tu avance.`
+            : `${profile.name} está estudiando contigo. ¡Tócame para recibir ánimo!`;
 
   return (
     <button
@@ -555,7 +711,7 @@ export function LessonKittyBuddy({
         const idx = Math.floor(Math.random() * profile.cheers.length);
         setCustomCheer(profile.cheers[idx]);
       }}
-      className={`w-full sm:w-auto flex items-center gap-3 px-3.5 py-2 rounded-2xl border ${profile.accentBg} ${profile.accentBorder} text-left transition hover:shadow-sm cursor-pointer`}
+      className={`w-full sm:w-auto flex items-center gap-3 px-3.5 py-2 rounded-2xl border ${containerStyle} text-left transition hover:shadow-sm cursor-pointer`}
     >
       <KittyAvatar level={level} mood={mood} size="sm" petting={petted} />
       <div className="min-w-0 max-w-xs">

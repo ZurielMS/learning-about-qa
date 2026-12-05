@@ -22,7 +22,7 @@ import { getLevelStatusMap } from '../lib/progression';
 import type { Lesson, LessonProgress } from '../types/qa';
 import { InteractiveLabs } from './InteractiveLabs';
 import { PracticeFeedback } from './PracticeFeedback';
-import { LessonKittyBuddy } from './QaKittyCompanion';
+import { KittyAvatar, LessonKittyBuddy } from './QaKittyCompanion';
 
 interface LessonViewProps {
   lesson: Lesson;
@@ -37,6 +37,7 @@ interface LessonViewProps {
       notes?: string;
     }
   ) => Promise<void>;
+  onPracticeOutcome?: (outcome: 'sad' | 'excited' | null) => void;
   onNavigateLesson: (lesson: Lesson) => void;
   onBackDashboard: () => void;
 }
@@ -46,6 +47,7 @@ export function LessonView({
   progress,
   progressMap,
   onUpdateProgress,
+  onPracticeOutcome,
   onNavigateLesson,
   onBackDashboard,
 }: LessonViewProps) {
@@ -55,12 +57,16 @@ export function LessonView({
   const [copiedCodeIdx, setCopiedCodeIdx] = useState<number | null>(null);
   const [quizAnswers, setQuizAnswers] = useState<Record<string, number>>({});
   const [quizSubmitted, setQuizSubmitted] = useState(false);
+  const [labOutcome, setLabOutcome] = useState<'sad' | 'excited' | null>(null);
+  const [practiceOutcome, setPracticeOutcome] = useState<'sad' | 'excited' | null>(null);
 
   useEffect(() => {
     setNotes(progress?.notes ?? '');
     setQuizAnswers({});
     setQuizSubmitted(false);
     setNotesSavedMsg(false);
+    setLabOutcome(null);
+    setPracticeOutcome(null);
   }, [lesson.id, progress?.notes]);
 
   const levelInfo = LEVELS.find((l) => l.id === lesson.level)!;
@@ -95,10 +101,21 @@ export function LessonView({
     }
   }
 
+  function handlePracticeOutcome(outcome: 'sad' | 'excited' | null) {
+    setPracticeOutcome(outcome);
+    onPracticeOutcome?.(outcome);
+  }
+
+  function handleLabOutcome(outcome: 'sad' | 'excited' | null) {
+    setLabOutcome(outcome);
+    handlePracticeOutcome(outcome);
+  }
+
   async function handleSubmitQuiz() {
     setQuizSubmitted(true);
     const correct = lesson.quiz.filter((q) => quizAnswers[q.id] === q.correctIndex).length;
     const score = Math.round((correct / lesson.quiz.length) * 100);
+    handlePracticeOutcome(correct === lesson.quiz.length ? 'excited' : 'sad');
     await onUpdateProgress(lesson.id, { quizScore: score });
   }
 
@@ -157,7 +174,7 @@ export function LessonView({
               level={lesson.level}
               isCompleted={isCompleted}
               isExerciseDone={isExerciseDone}
-              hasQuizErrors={quizSubmitted && quizCorrectCount < lesson.quiz.length}
+              practiceOutcome={practiceOutcome}
             />
           </div>
         </div>
@@ -291,27 +308,42 @@ export function LessonView({
 
       {/* Interactive In-Site Lab */}
       <InteractiveLabs
+        level={lesson.level}
         labType={lesson.labType}
         labTitle={lesson.labTitle}
         labDescription={lesson.labDescription}
         completed={isExerciseDone}
-        onComplete={() => onUpdateProgress(lesson.id, { exerciseCompleted: true })}
+        labOutcome={labOutcome}
+        onOutcome={handleLabOutcome}
+        onComplete={() => {
+          handleLabOutcome('excited');
+          onUpdateProgress(lesson.id, { exerciseCompleted: true });
+        }}
       />
 
       {/* Quiz + Personal Notes */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         {/* Quiz */}
         <section className="lg:col-span-7 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 space-y-4 shadow-sm">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <h3 className="text-base font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
               <HelpCircle className="h-5 w-5 text-indigo-500" />
               Comprobación rápida
             </h3>
-            {progress?.quiz_score !== null && progress?.quiz_score !== undefined && (
-              <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300">
-                Mejor nota: {progress.quiz_score}%
-              </span>
-            )}
+            <div className="flex items-center gap-2">
+              {quizSubmitted && (
+                <KittyAvatar
+                  level={lesson.level}
+                  mood={quizCorrectCount === lesson.quiz.length ? 'excited' : 'sad'}
+                  size="sm"
+                />
+              )}
+              {progress?.quiz_score !== null && progress?.quiz_score !== undefined && (
+                <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300">
+                  Mejor nota: {progress.quiz_score}%
+                </span>
+              )}
+            </div>
           </div>
 
           {lesson.quiz.map((q) => {
@@ -333,9 +365,10 @@ export function LessonView({
                         onClick={() => {
                           setQuizAnswers((prev) => ({ ...prev, [q.id]: idx }));
                           setQuizSubmitted(false);
+                          handlePracticeOutcome(null);
                         }}
                         className={`w-full text-left px-3.5 py-2.5 rounded-xl text-xs border transition cursor-pointer ${
-                          showResult && isCorrect
+                          showResult && isPicked && isCorrect
                             ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-400 text-emerald-800 dark:text-emerald-200 font-bold'
                             : showResult && isPicked && !isCorrect
                               ? 'bg-rose-50 dark:bg-rose-950/50 border-rose-400 text-rose-800 dark:text-rose-200'
@@ -360,10 +393,13 @@ export function LessonView({
                     <PracticeFeedback
                       status="error"
                       title="Respuesta incorrecta"
-                      whyWrong={q.wrongReasons?.[picked] ?? q.explanation}
+                      whyWrong={
+                        q.wrongReasons?.[picked] ??
+                        'La opción elegida no responde correctamente a la situación planteada.'
+                      }
                       howToImprove={
                         q.improvementTip ??
-                        `${q.explanation} Repasa las secciones anteriores de la lección y vuelve a intentarlo.`
+                        'Repasa las secciones anteriores de la lección y vuelve a intentarlo.'
                       }
                     />
                   )

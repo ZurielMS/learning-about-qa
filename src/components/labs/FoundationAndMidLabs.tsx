@@ -19,12 +19,13 @@ import { PracticeFeedback } from '../PracticeFeedback';
 interface LabProps {
   completed: boolean;
   onComplete: () => void;
+  onOutcome?: (outcome: 'sad' | 'excited' | null) => void;
 }
 
 // =========================================================================
 // LAB 1: QA vs QC vs Testing Classifier
 // =========================================================================
-export function ScenariosClassifierLab({ completed, onComplete }: LabProps) {
+export function ScenariosClassifierLab({ completed, onComplete, onOutcome }: LabProps) {
   const scenarios = [
     {
       id: 's1',
@@ -92,7 +93,10 @@ export function ScenariosClassifierLab({ completed, onComplete }: LabProps) {
   function verify() {
     setChecked(true);
     if (score === scenarios.length) {
+      onOutcome?.('excited');
       onComplete();
+    } else {
+      onOutcome?.('sad');
     }
   }
 
@@ -191,7 +195,7 @@ export function ScenariosClassifierLab({ completed, onComplete }: LabProps) {
 // =========================================================================
 // LAB 2: Boundary Value Analysis Simulator
 // =========================================================================
-export function BoundaryLab({ completed, onComplete }: LabProps) {
+export function BoundaryLab({ completed, onComplete, onOutcome }: LabProps) {
   const [age, setAge] = useState('18');
   const [amount, setAmount] = useState('500');
   const [logs, setLogs] = useState<Array<{ age: string; amount: string; result: string; ok: boolean }>>([]);
@@ -259,6 +263,7 @@ export function BoundaryLab({ completed, onComplete }: LabProps) {
         howToImprove:
           'Prueba en el simulador los valores 18, 65, 500 y 10000 para identificar cuál valor válido es rechazado por error.',
       });
+      onOutcome?.('sad');
       return;
     }
 
@@ -269,6 +274,7 @@ export function BoundaryLab({ completed, onComplete }: LabProps) {
         message:
           'El developer escribió `age < 65` en lugar de `age <= 65`, rechazando el límite superior válido (65 años).',
       });
+      onOutcome?.('excited');
       onComplete();
     } else {
       const detail = wrongDiagnosisMap[diagnosis];
@@ -280,6 +286,7 @@ export function BoundaryLab({ completed, onComplete }: LabProps) {
           detail?.howToImprove ??
           'Prueba en el simulador los límites 17, 18, 64, 65 y 66 en Edad con Monto=500.',
       });
+      onOutcome?.('sad');
     }
   }
 
@@ -396,7 +403,7 @@ export function BoundaryLab({ completed, onComplete }: LabProps) {
 // =========================================================================
 // LAB 3: Bug Hunt Mini-Store
 // =========================================================================
-export function BugHuntLab({ completed, onComplete }: LabProps) {
+export function BugHuntLab({ completed, onComplete, onOutcome }: LabProps) {
   const [qty, setQty] = useState(1);
   const [coupon, setCoupon] = useState('');
   const [discount, setDiscount] = useState(0);
@@ -475,13 +482,17 @@ export function BugHuntLab({ completed, onComplete }: LabProps) {
 
   function toggleBug(id: string) {
     setValidated(false);
+    onOutcome?.(null);
     setFoundBugs((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
   }
 
   function validateReport() {
     setValidated(true);
     if (isAllValid) {
+      onOutcome?.('excited');
       onComplete();
+    } else {
+      onOutcome?.('sad');
     }
   }
 
@@ -662,7 +673,7 @@ export function BugHuntLab({ completed, onComplete }: LabProps) {
 // =========================================================================
 // LAB 4: DevTools & Responsive Audit
 // =========================================================================
-export function UxAuditLab({ completed, onComplete }: LabProps) {
+export function UxAuditLab({ completed, onComplete, onOutcome }: LabProps) {
   const [viewport, setViewport] = useState<'desktop' | 'mobile'>('desktop');
   const [devTab, setDevTab] = useState<'preview' | 'console' | 'network'>('preview');
   const [selectedFindings, setSelectedFindings] = useState<string[]>([]);
@@ -713,6 +724,7 @@ export function UxAuditLab({ completed, onComplete }: LabProps) {
 
   function toggleFinding(id: string) {
     setValidated(false);
+    onOutcome?.(null);
     setSelectedFindings((prev) =>
       prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
     );
@@ -721,7 +733,10 @@ export function UxAuditLab({ completed, onComplete }: LabProps) {
   function validateAudit() {
     setValidated(true);
     if (isAllValid) {
+      onOutcome?.('excited');
       onComplete();
+    } else {
+      onOutcome?.('sad');
     }
   }
 
@@ -899,7 +914,7 @@ export function UxAuditLab({ completed, onComplete }: LabProps) {
 // =========================================================================
 // LAB 5: Real Live HTTP API Testing Playground
 // =========================================================================
-export function ApiPlaygroundLab({ completed, onComplete }: LabProps) {
+export function ApiPlaygroundLab({ completed, onComplete, onOutcome }: LabProps) {
   const [method, setMethod] = useState<'GET' | 'POST' | 'PUT' | 'DELETE'>('GET');
   const [endpoint, setEndpoint] = useState('/api/sandbox/products');
   const [authHeader, setAuthHeader] = useState('');
@@ -970,6 +985,7 @@ export function ApiPlaygroundLab({ completed, onComplete }: LabProps) {
         howToImprove:
           'En APIs con Bearer Token, incluye exactamente el prefijo `Bearer ` seguido del token válido en el campo Header Authorization.',
       });
+      onOutcome?.('sad');
       return;
     }
 
@@ -982,6 +998,7 @@ export function ApiPlaygroundLab({ completed, onComplete }: LabProps) {
         howToImprove:
           'Usa el cupón válido `"QA10"` o elimina el campo `coupon` para completar la Misión 2 (201), o envía `quantity: 0` sin cupón inválido para la Misión 3 (400).',
       });
+      onOutcome?.('sad');
       return;
     }
 
@@ -994,6 +1011,7 @@ export function ApiPlaygroundLab({ completed, onComplete }: LabProps) {
         howToImprove:
           'Consulta primero `GET /api/sandbox/products` para verificar los IDs y stock disponible antes de crear una orden.',
       });
+      onOutcome?.('sad');
       return;
     }
 
@@ -1013,6 +1031,7 @@ export function ApiPlaygroundLab({ completed, onComplete }: LabProps) {
           howToImprove:
             'Valida siempre la sintaxis JSON antes de enviar peticiones POST/PUT para distinguir errores de formato de errores de negocio.',
         });
+        onOutcome?.('sad');
         return;
       }
     }
@@ -1026,6 +1045,7 @@ export function ApiPlaygroundLab({ completed, onComplete }: LabProps) {
         howToImprove:
           'Verifica el método HTTP (GET vs POST) y la ruta exacta contra las misiones: `/api/sandbox/products`, `/api/sandbox/orders` y `/api/sandbox/auth-check`.',
       });
+      onOutcome?.('sad');
       return;
     }
 
@@ -1035,6 +1055,7 @@ export function ApiPlaygroundLab({ completed, onComplete }: LabProps) {
       message:
         'La petición se ejecutó correctamente, pero no coincide con ninguna de las 4 misiones pendientes. Usa los botones Preset o ajusta método/ruta/body según las misiones.',
     });
+    onOutcome?.(null);
   }
 
   async function sendRequest() {
@@ -1062,7 +1083,10 @@ export function ApiPlaygroundLab({ completed, onComplete }: LabProps) {
         if (method === 'POST' && endpoint === '/api/sandbox/orders' && res.status === 400) next.add('m3');
         if (method === 'GET' && endpoint === '/api/sandbox/auth-check' && res.status === 200) next.add('m4');
         const arr = Array.from(next);
-        if (arr.length === missionList.length) onComplete();
+        if (arr.length === missionList.length) {
+          onOutcome?.('excited');
+          onComplete();
+        }
         return arr;
       });
     } catch (err) {
@@ -1244,7 +1268,7 @@ export function ApiPlaygroundLab({ completed, onComplete }: LabProps) {
 // =========================================================================
 // LAB 6: Live SQLite QA Console
 // =========================================================================
-export function SqlQaLab({ completed, onComplete }: LabProps) {
+export function SqlQaLab({ completed, onComplete, onOutcome }: LabProps) {
   const [query, setQuery] = useState(
     'SELECT email, COUNT(*) AS total FROM users GROUP BY email HAVING COUNT(*) > 1;'
   );
@@ -1295,6 +1319,7 @@ export function SqlQaLab({ completed, onComplete }: LabProps) {
           howToImprove:
             'Para duplicados usa `GROUP BY email HAVING COUNT(*) > 1`; para huérfanos usa `LEFT JOIN users u ON o.user_id = u.id WHERE u.id IS NULL`; para pagos descuadrados compara `o.total <> p.amount`.',
         });
+        onOutcome?.('sad');
       } else {
         setSqlFeedback({
           status: 'info',
@@ -1302,6 +1327,7 @@ export function SqlQaLab({ completed, onComplete }: LabProps) {
           message:
             'La consulta devolvió filas, pero para completar una auditoría QA necesitas filtrar específicamente la anomalía (duplicados con HAVING, huérfanos con LEFT JOIN ... IS NULL, o pagos con o.total <> p.amount).',
         });
+        onOutcome?.(null);
       }
 
       setSolvedQueries((prev) => {
@@ -1310,12 +1336,16 @@ export function SqlQaLab({ completed, onComplete }: LabProps) {
         if (matchedOrphan) next.add('orphan');
         if (matchedMismatch) next.add('mismatch');
         const arr = Array.from(next);
-        if (arr.length >= 2) onComplete();
+        if (arr.length >= 2) {
+          onOutcome?.('excited');
+          onComplete();
+        }
         return arr;
       });
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Error SQL';
       setError(msg);
+      onOutcome?.('sad');
       const lower = sql.toLowerCase();
       const isWriteAttempt = /\b(insert|update|delete|drop|alter|create)\b/.test(lower);
       setSqlFeedback({
