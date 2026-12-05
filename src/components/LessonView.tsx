@@ -121,6 +121,8 @@ export function LessonView({
 
   const isCompleted = Boolean(progress?.completed);
   const isExerciseDone = Boolean(progress?.exercise_completed);
+  const isQuizPassed = (progress?.quiz_score ?? 0) === 100;
+  const canComplete = isExerciseDone && isQuizPassed;
   const quizCorrectCount = lesson.quiz.filter((q) => quizAnswers[q.id] === q.correctIndex).length;
 
   return (
@@ -156,20 +158,12 @@ export function LessonView({
             </p>
           </div>
 
-          <div className="flex flex-col sm:items-end gap-3 shrink-0">
-            <button
-              type="button"
-              onClick={() => onUpdateProgress(lesson.id, { completed: !isCompleted })}
-              className={`px-4 py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition shrink-0 cursor-pointer ${
-                isCompleted
-                  ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-md shadow-emerald-500/20'
-                  : 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:opacity-90'
-              }`}
-            >
-              <CheckCircle2 className="h-4 w-4" />
-              {isCompleted ? 'Lección Completada' : 'Marcar como Completada'}
-            </button>
-
+          <div className="flex flex-col sm:items-end gap-2 shrink-0">
+            {isCompleted && (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 text-xs font-bold">
+                <CheckCircle2 className="h-3.5 w-3.5" /> Lección Completada
+              </span>
+            )}
             <LessonKittyBuddy
               level={lesson.level}
               isCompleted={isCompleted}
@@ -468,6 +462,64 @@ export function LessonView({
           </div>
         </section>
       </div>
+
+      {/* Lesson Completion Gate (at the end after activities) */}
+      <section className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 sm:p-6 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="space-y-2">
+          <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
+            Cierre de la Lección
+          </h3>
+          <p className="text-xs text-slate-600 dark:text-slate-400">
+            Completa las actividades prácticas para habilitar el cierre y avanzar al siguiente nivel:
+          </p>
+          <div className="flex flex-wrap gap-2 pt-1">
+            <span
+              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border ${
+                isExerciseDone
+                  ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-300 dark:border-emerald-700 text-emerald-700 dark:text-emerald-300'
+                  : 'bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+              }`}
+            >
+              <CheckCircle2 className="h-3.5 w-3.5" />
+              {isExerciseDone ? 'Laboratorio aprobado' : 'Laboratorio pendiente'}
+            </span>
+            <span
+              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border ${
+                isQuizPassed
+                  ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-300 dark:border-emerald-700 text-emerald-700 dark:text-emerald-300'
+                  : 'bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+              }`}
+            >
+              <CheckCircle2 className="h-3.5 w-3.5" />
+              {isQuizPassed
+                ? 'Quiz aprobado (100%)'
+                : progress?.quiz_score !== null && progress?.quiz_score !== undefined
+                  ? `Quiz al 100% requerido (actual: ${progress.quiz_score}%)`
+                  : 'Quiz al 100% pendiente'}
+            </span>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          disabled={!isCompleted && !canComplete}
+          onClick={() => {
+            const nextCompleted = !isCompleted;
+            if (nextCompleted) handlePracticeOutcome('excited');
+            onUpdateProgress(lesson.id, { completed: nextCompleted });
+          }}
+          className={`px-5 py-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition shrink-0 ${
+            isCompleted
+              ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-md shadow-emerald-500/20 cursor-pointer'
+              : canComplete
+                ? 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-md shadow-indigo-500/25 cursor-pointer'
+                : 'bg-slate-200 dark:bg-slate-800 text-slate-400 dark:text-slate-500 cursor-not-allowed'
+          }`}
+        >
+          <CheckCircle2 className="h-4 w-4" />
+          {isCompleted ? 'Lección Completada' : 'Marcar como Completada'}
+        </button>
+      </section>
 
       {/* Footer Prev / Next Lesson */}
       <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
