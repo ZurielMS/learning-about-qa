@@ -4,15 +4,19 @@ export type LabType =
   | 'quiz-scenarios'
   | 'boundary-lab'
   | 'bug-hunt'
+  | 'test-pyramid-lab'
   | 'ux-audit'
   | 'api-playground'
   | 'sql-lab'
+  | 'api-mock-lab'
   | 'locator-lab'
   | 'playwright-builder'
   | 'cicd-debugger'
+  | 'automation-roi-lab'
   | 'perf-simulator'
   | 'security-audit'
-  | 'senior-decision';
+  | 'senior-decision'
+  | 'release-readiness-lab';
 
 export interface User {
   id: string;

@@ -1479,3 +1479,371 @@ export function SqlQaLab({ completed, onComplete, onOutcome }: LabProps) {
     </div>
   );
 }
+
+// =========================================================================
+// LAB 4B (Basic 4): Test Types & Environments Classifier
+// =========================================================================
+export function TestPyramidLab({ completed, onComplete, onOutcome }: LabProps) {
+  const cases = [
+    {
+      id: 'tp1',
+      scenario: 'Acaba de desplegarse una nueva build en QA/Staging. Antes de invertir 4 horas en pruebas completas, verificas en 5 minutos que la app abra, permita hacer login y cargar el Home.',
+      answer: 'Smoke Testing',
+      options: ['Smoke Testing', 'Sanity Testing', 'UAT', 'Pruebas de Estrés'],
+      correctNote: 'Correcto: el Smoke Testing valida rápidamente si los flujos críticos de la build funcionan lo suficiente para aceptar más pruebas.',
+      wrongReasons: {
+        'Sanity Testing': 'El Sanity Testing se enfoca en verificar un módulo específico tras un cambio o bugfix puntual, no en una revisión rápida general de la build recién desplegada.',
+        UAT: 'UAT (User Acceptance Testing) lo ejecutan usuarios/negocio al final para validar reglas de negocio, no QA en los primeros 5 minutos de un deploy.',
+        'Pruebas de Estrés': 'Las pruebas de estrés llevan el sistema al límite de carga; no son una validación rápida de estabilidad básica de build.',
+      } as Record<string, string>,
+      howToImprove: 'Diferencia cuándo se ejecuta cada tipo: Smoke verifica estabilidad general tras un deploy; Sanity valida un cambio puntual; UAT valida aceptación con negocio.',
+    },
+    {
+      id: 'tp2',
+      scenario: 'Un desarrollador corrigió un bug en el cálculo de IVA del carrito. Ejecutas pruebas enfocadas únicamente en el carrito y los totales para confirmar que el fix funciona sin re-probar todo el sitio.',
+      answer: 'Sanity Testing',
+      options: ['Smoke Testing', 'Sanity Testing', 'Pruebas de Regresión Completa', 'Caja Blanca'],
+      correctNote: 'Correcto: Sanity Testing es una comprobación rápida y focalizada sobre el área específica modificada por un bugfix.',
+      wrongReasons: {
+        'Smoke Testing': 'Smoke prueba amplitud básica de toda la aplicación (login, navegación, rutas principales), no profundidad puntual sobre un fix de IVA.',
+        'Pruebas de Regresión Completa': 'La regresión completa re-ejecuta toda la suite para asegurar que nada más se rompió; aquí el enunciado indica probar solo el módulo corregido.',
+        'Caja Blanca': 'Caja Blanca implica inspeccionar líneas de código o cobertura unitaria interna, no validar funcionalmente el fix del carrito.',
+      } as Record<string, string>,
+      howToImprove: 'Asocia Sanity Testing con "salud focalizada después de un fix o cambio pequeño", antes de decidir si vale la pena correr regresión.',
+    },
+    {
+      id: 'tp3',
+      scenario: 'Antes de liberar la versión 2.4 a Producción, ejecutas la suite completa de módulos existentes (pagos, perfil, cupones, órdenes) para asegurar que las nuevas features no rompieron nada anterior.',
+      answer: 'Pruebas de Regresión',
+      options: ['Pruebas de Regresión', 'Smoke Testing', 'Error Guessing', 'Prueba Unitaria'],
+      correctNote: 'Correcto: las pruebas de regresión garantizan que los cambios recientes no introdujeron fallos en funcionalidades previas.',
+      wrongReasons: {
+        'Smoke Testing': 'Smoke solo cubre lo mínimo vital en pocos minutos; verificar toda la suite existente antes de un release es Regresión.',
+        'Error Guessing': 'Error Guessing es una técnica informal basada en intuición del tester para idear casos raros, no la ejecución sistemática de funcionalidades existentes.',
+        'Prueba Unitaria': 'Las pruebas unitarias prueban funciones o clases aisladas en código; aquí validas flujos completos ya existentes antes del release.',
+      } as Record<string, string>,
+      howToImprove: 'Recuerda: cada cambio nuevo puede romper código viejo; la suite de Regresión protege el comportamiento existente antes de salir a producción.',
+    },
+    {
+      id: 'tp4',
+      scenario: 'El equipo de Negocio y Product Owner prueban el flujo completo en un ambiente espejo antes del lanzamiento oficial para dar el visto bueno comercial.',
+      answer: 'UAT (Aceptación de Usuario)',
+      options: ['Prueba de Integración', 'UAT (Aceptación de Usuario)', 'Sanity Testing', 'Caja Blanca'],
+      correctNote: 'Correcto: UAT confirma que el software cumple las expectativas reales de negocio y criterios de aceptación antes de Producción.',
+      wrongReasons: {
+        'Prueba de Integración': 'Las pruebas de integración validan comunicación técnica entre módulos, APIs o bases de datos, no la validación comercial del Product Owner.',
+        'Sanity Testing': 'Sanity es una validación técnica rápida tras un fix, no la aprobación final del negocio.',
+        'Caja Blanca': 'Negocio y Product Owner prueban desde la perspectiva de usuario final sin inspeccionar el código fuente.',
+      } as Record<string, string>,
+      howToImprove: 'Identifica los ambientes y responsables: Dev/QA validan técnica y funcionalmente en Staging, y Negocio valida requisitos en UAT.',
+    },
+  ];
+
+  const [picks, setPicks] = useState<Record<string, string>>({});
+  const [checked, setChecked] = useState(false);
+
+  const allAnswered = cases.every((c) => Boolean(picks[c.id]));
+  const score = cases.filter((c) => picks[c.id] === c.answer).length;
+
+  function validate() {
+    setChecked(true);
+    if (score === cases.length) {
+      onOutcome?.('excited');
+      onComplete();
+    } else {
+      onOutcome?.('sad');
+    }
+  }
+
+  return (
+    <div className="space-y-4">
+      {cases.map((c, idx) => {
+        const picked = picks[c.id];
+        const isRight = checked && picked === c.answer;
+        const isWrong = checked && picked !== c.answer;
+
+        return (
+          <div
+            key={c.id}
+            className={`p-4 rounded-xl border space-y-3 transition ${
+              isRight
+                ? 'border-emerald-300 dark:border-emerald-700 bg-emerald-50/50 dark:bg-emerald-950/30'
+                : isWrong
+                  ? 'border-rose-300 dark:border-rose-700 bg-rose-50/50 dark:bg-rose-950/30'
+                  : 'border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40'
+            }`}
+          >
+            <p className="text-sm font-medium text-slate-800 dark:text-slate-100">
+              {idx + 1}. {c.scenario}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {c.options.map((opt) => (
+                <button
+                  key={opt}
+                  type="button"
+                  onClick={() => {
+                    setPicks((p) => ({ ...p, [c.id]: opt }));
+                    setChecked(false);
+                    onOutcome?.(null);
+                  }}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer ${
+                    picked === opt
+                      ? 'bg-indigo-600 text-white border-indigo-600'
+                      : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-indigo-400'
+                  }`}
+                >
+                  {opt}
+                </button>
+              ))}
+            </div>
+            {isRight && (
+              <PracticeFeedback status="success" title={`Correcto (${c.answer})`} message={c.correctNote} />
+            )}
+            {isWrong && picked && (
+              <PracticeFeedback
+                status="error"
+                title={`Elegiste "${picked}"`}
+                whyWrong={c.wrongReasons[picked] ?? 'Este tipo de prueba no corresponde al momento descrito.'}
+                howToImprove={c.howToImprove}
+              />
+            )}
+          </div>
+        );
+      })}
+
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <button
+          type="button"
+          disabled={!allAnswered}
+          onClick={validate}
+          className="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-xs font-bold cursor-pointer"
+        >
+          Validar Escenarios de Prueba
+        </button>
+        {checked && (
+          <span
+            className={`text-xs font-bold ${
+              score === cases.length
+                ? 'text-emerald-600 dark:text-emerald-400'
+                : 'text-rose-600 dark:text-rose-400'
+            }`}
+          >
+            {score}/{cases.length} correctas
+          </span>
+        )}
+        {completed && !checked && (
+          <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400">
+            Laboratorio aprobado.
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// =========================================================================
+// LAB 8B (Mid 4): API Mocking, Network Resilience & Edge Cases
+// =========================================================================
+export function ApiMockLab({ completed, onComplete, onOutcome }: LabProps) {
+  type MockMode = '200-ok' | '200-empty' | '500-err' | 'slow-3g';
+  const [mockMode, setMockMode] = useState<MockMode>('200-ok');
+  const [transferClicks, setTransferClicks] = useState(0);
+  const [selectedBugs, setSelectedBugs] = useState<string[]>([]);
+  const [validated, setValidated] = useState(false);
+
+  const findings = [
+    {
+      id: 'm1',
+      isReal: true,
+      label: 'Mock 200 []: La pantalla muestra "undefined" en lugar de un Empty State amigable',
+      missingHint: 'Activa el mock "200 Lista Vacía []" para ver cómo la UI intenta leer `movimientos[0].concepto`.',
+    },
+    {
+      id: 'm4',
+      isReal: false,
+      label: 'Mock 200 OK: Los montos muestran símbolo "$" antes del número',
+      falsePositiveWhy: 'Formatear moneda con "$" delante es el diseño esperado de la interfaz, no un bug de resiliencia.',
+      falsePositiveImprove: 'Separa el comportamiento normal bajo respuesta 200 OK de los fallos provocados por mocks extremos.',
+    },
+    {
+      id: 'm2',
+      isReal: true,
+      label: 'Mock 500: El botón se queda en "Cargando..." infinito sin mostrar mensaje de error ni reintento',
+      missingHint: 'Activa "500 Error Servidor" para comprobar que la UI no maneja el fallo HTTP.',
+    },
+    {
+      id: 'm5',
+      isReal: false,
+      label: 'Mock 500: El navegador devuelve código de estado 500 en el simulador de red',
+      falsePositiveWhy: 'El código 500 es justamente el mock que tú mismo inyectaste para probar; el bug real es cómo reacciona la UI ante ese 500.',
+      falsePositiveImprove: 'Al hacer mocking, el código simulado es la precondición de prueba; el defecto es la falta de manejo visual/funcional en la app.',
+    },
+    {
+      id: 'm3',
+      isReal: true,
+      label: 'Mock Slow 3G: Al dar doble clic en "Transferir", permite enviar transferencias duplicadas (falta deshabilitar botón)',
+      missingHint: 'Activa "Slow 3G" y haz clic dos veces seguidas en "Simular Transferencia".',
+    },
+  ];
+
+  const pickedFalse = findings.filter((f) => !f.isReal && selectedBugs.includes(f.id));
+  const missedReal = findings.filter((f) => f.isReal && !selectedBugs.includes(f.id));
+  const isAllValid = pickedFalse.length === 0 && missedReal.length === 0;
+
+  function validate() {
+    setValidated(true);
+    if (isAllValid) {
+      onOutcome?.('excited');
+      onComplete();
+    } else {
+      onOutcome?.('sad');
+    }
+  }
+
+  return (
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <div className="lg:col-span-6 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 space-y-4">
+        <div className="space-y-2">
+          <p className="text-xs font-extrabold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+            Interceptor de Red (Mocking)
+          </p>
+          <div className="flex flex-wrap gap-1.5">
+            {[
+              { id: '200-ok', label: '200 OK Normal' },
+              { id: '200-empty', label: '200 Lista Vacía []' },
+              { id: '500-err', label: '500 Error Servidor' },
+              { id: 'slow-3g', label: 'Slow 3G (Latencia)' },
+            ].map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                onClick={() => {
+                  setMockMode(m.id as MockMode);
+                  setTransferClicks(0);
+                }}
+                className={`px-2.5 py-1.5 rounded-lg text-xs font-bold border cursor-pointer ${
+                  mockMode === m.id
+                    ? 'bg-indigo-600 text-white border-indigo-600'
+                    : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700'
+                }`}
+              >
+                {m.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Simulated App Screen */}
+        <div className="p-4 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 space-y-3 text-xs">
+          <p className="font-bold text-slate-800 dark:text-slate-100">
+            App Bancaria (Vista bajo prueba)
+          </p>
+          {mockMode === '200-ok' && (
+            <div className="p-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
+              Último movimiento: <strong>Nómina</strong> — $1,250.00
+            </div>
+          )}
+          {mockMode === '200-empty' && (
+            <div className="p-2.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-800 font-mono text-rose-700 dark:text-rose-300">
+              Último movimiento: undefined — $NaN (Crash: items[0] es undefined)
+            </div>
+          )}
+          {mockMode === '500-err' && (
+            <div className="p-2.5 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 text-amber-800 dark:text-amber-300">
+              ⏳ Cargando movimientos... (Spinner infinito tras HTTP 500, sin botón de Reintentar)
+            </div>
+          )}
+          {mockMode === 'slow-3g' && (
+            <div className="space-y-2">
+              <button
+                type="button"
+                onClick={() => setTransferClicks((c) => c + 1)}
+                className="px-3 py-2 rounded-lg bg-indigo-600 text-white font-bold cursor-pointer"
+              >
+                Simular Transferencia ($100)
+              </button>
+              {transferClicks > 0 && (
+                <p className="font-mono text-rose-600 dark:text-rose-400">
+                  Peticiones POST /transfer enviadas: {transferClicks}{' '}
+                  {transferClicks > 1 ? '— ¡BUG! Permitió doble cobro por no deshabilitar el botón.' : '(Haz clic otra vez rápido)'}
+                </p>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="lg:col-span-6 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 space-y-3">
+        <p className="text-xs font-bold text-slate-800 dark:text-slate-100">
+          Marca ÚNICAMENTE los 3 defectos reales descubiertos al inyectar los mocks:
+        </p>
+        <div className="space-y-2">
+          {findings.map((f) => {
+            const isChecked = selectedBugs.includes(f.id);
+            const showFalse = validated && isChecked && !f.isReal;
+            const showGood = validated && isChecked && f.isReal;
+
+            return (
+              <div key={f.id} className="space-y-1.5">
+                <label
+                  className={`flex items-start gap-2.5 p-2.5 rounded-xl border text-xs cursor-pointer ${
+                    showFalse
+                      ? 'border-rose-300 dark:border-rose-700 bg-rose-50/70 dark:bg-rose-950/30'
+                      : showGood
+                        ? 'border-emerald-300 dark:border-emerald-700 bg-emerald-50/70 dark:bg-emerald-950/30'
+                        : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900'
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={isChecked}
+                    onChange={() => {
+                      setValidated(false);
+                      onOutcome?.(null);
+                      setSelectedBugs((prev) =>
+                        prev.includes(f.id) ? prev.filter((x) => x !== f.id) : [...prev, f.id]
+                      );
+                    }}
+                    className="mt-0.5 accent-indigo-600"
+                  />
+                  <span>{f.label}</span>
+                </label>
+                {showFalse && (
+                  <PracticeFeedback
+                    status="error"
+                    title="Falso positivo en Mocking"
+                    whyWrong={f.falsePositiveWhy}
+                    howToImprove={f.falsePositiveImprove}
+                  />
+                )}
+              </div>
+            );
+          })}
+        </div>
+
+        <button
+          type="button"
+          onClick={validate}
+          className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer"
+        >
+          Validar Hallazgos de Mocks
+        </button>
+
+        {validated && !isAllValid && missedReal.length > 0 && (
+          <PracticeFeedback
+            status="error"
+            title={`Te faltan ${missedReal.length} defecto(s) de resiliencia`}
+            whyWrong="No marcaste todos los fallos reales al probar los estados extremos de red."
+            howToImprove={missedReal.map((m) => m.missingHint).join(' ')}
+          />
+        )}
+
+        {((validated && isAllValid) || (completed && !validated)) && (
+          <p className="text-xs font-bold text-emerald-600 dark:text-emerald-400">
+            ¡Auditoría con Mocks completada!
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}

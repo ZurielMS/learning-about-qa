@@ -917,3 +917,268 @@ export function SeniorDecisionLab({ completed, onComplete, onOutcome }: LabProps
     </div>
   );
 }
+
+// =========================================================================
+// LAB 12 (Adv 4): Automation Architecture, ROI & Test Data Lab
+// =========================================================================
+export function AutomationRoiLab({ completed, onComplete, onOutcome }: LabProps) {
+  const decisions = [
+    {
+      id: 'ar1',
+      title: '1. Necesitas validar 40 combinaciones de reglas de impuestos y descuentos.',
+      options: [
+        '40 tests E2E completos abriendo Chrome desde el login hasta el carrito',
+        'Pruebas Unitarias o de API parametrizadas (rápidas y sin navegador)',
+        'Hacerlo manualmente cada viernes antes del deploy',
+      ],
+      correct: 1,
+      correctNote: 'Correcto: la lógica combinatoria pertenece a la base de la pirámide (Unit/API), ejecutándose en milisegundos.',
+      wrongReasons: {
+        0: 'Correr 40 flujos E2E completos en navegador tardaría minutos y sería frágil solo para validar cálculo matemático de reglas.',
+        2: 'Validar 40 combinaciones manualmente en cada release es lento, propenso a error humano y tiene bajo retorno.',
+      } as Record<number, string>,
+      howToImprove: 'Usa la Pirámide de Testing: cubre combinatorias de negocio en Unit/API y reserva E2E para los flujos críticos de usuario.',
+    },
+    {
+      id: 'ar2',
+      title: '2. El Test B falla cada vez que corre en paralelo porque depende de que el Test A haya creado antes al usuario "test@qa.com".',
+      options: [
+        'Forzar `workers: 1` para que toda la suite corra en serie y tarde el triple',
+        'Aislar cada test creando sus propios datos únicos vía API/Factory y limpiando su estado',
+        'Poner `test.skip()` en el Test B',
+      ],
+      correct: 1,
+      correctNote: 'Correcto: cada test debe ser independiente, crear su propio estado con factories/API y poder correr en cualquier orden o worker.',
+      wrongReasons: {
+        0: 'Desactivar paralelismo oculta un problema de acoplamiento entre tests y degrada drásticamente el tiempo del pipeline.',
+        2: 'Saltar el test con `test.skip()` elimina cobertura sin corregir el problema de aislamiento de datos.',
+      } as Record<number, string>,
+      howToImprove: 'Aplica Test Isolation: ningún test debe depender del orden ni del estado dejado por otro test.',
+    },
+    {
+      id: 'ar3',
+      title: '3. Tus pruebas de Visual Regression fallan todos los días porque el banner muestra la fecha actual ("Hoy: 04 Dic") y un reloj en vivo.',
+      options: [
+        'Subir la tolerancia de píxeles diferentes al 50% para que todo pase',
+        'Enmascarar (mask) el elemento dinámico o congelar el reloj del navegador (`page.clock`) antes de la captura',
+        'Eliminar las pruebas visuales por completo',
+      ],
+      correct: 1,
+      correctNote: 'Correcto: enmascarar regiones dinámicas o fijar el reloj vuelve determinísticas las capturas visuales.',
+      wrongReasons: {
+        0: 'Subir la tolerancia al 50% dejaría pasar roturas reales de layout en toda la pantalla.',
+        2: 'Eliminar visual testing por falta de control de datos dinámicos desperdicia la herramienta; basta aislar o enmascarar el dato cambiante.',
+      } as Record<number, string>,
+      howToImprove: 'Para visual regression confiable, controla el determinismo: usa `mask` en widgets dinámicos, fuentes fijas y datos seed consistentes.',
+    },
+  ];
+
+  const [picks, setPicks] = useState<Record<string, number>>({});
+  const allOk = decisions.every((d) => picks[d.id] === d.correct);
+
+  function choose(id: string, idx: number) {
+    const next = { ...picks, [id]: idx };
+    setPicks(next);
+    if (decisions.every((d) => next[d.id] === d.correct)) {
+      onOutcome?.('excited');
+      onComplete();
+    } else if (decisions.some((d) => next[d.id] !== undefined && next[d.id] !== d.correct)) {
+      onOutcome?.('sad');
+    } else {
+      onOutcome?.(null);
+    }
+  }
+
+  return (
+    <div className="space-y-4">
+      {decisions.map((d) => {
+        const picked = picks[d.id];
+        return (
+          <div
+            key={d.id}
+            className="p-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 space-y-2.5"
+          >
+            <p className="text-sm font-bold text-slate-900 dark:text-white">{d.title}</p>
+            <div className="space-y-1.5">
+              {d.options.map((opt, idx) => (
+                <button
+                  key={opt}
+                  type="button"
+                  onClick={() => choose(d.id, idx)}
+                  className={`w-full text-left p-2.5 rounded-lg text-xs border cursor-pointer transition ${
+                    picked === idx
+                      ? idx === d.correct
+                        ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-400 text-emerald-800 dark:text-emerald-200 font-semibold'
+                        : 'bg-rose-50 dark:bg-rose-950/50 border-rose-400 text-rose-800 dark:text-rose-200'
+                      : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 hover:border-indigo-400'
+                  }`}
+                >
+                  {opt}
+                </button>
+              ))}
+            </div>
+            {picked !== undefined && (
+              picked === d.correct ? (
+                <PracticeFeedback status="success" title="Arquitectura sólida" message={d.correctNote} />
+              ) : (
+                <PracticeFeedback
+                  status="error"
+                  title="Antipatrón de automatización"
+                  whyWrong={d.wrongReasons[picked]}
+                  howToImprove={d.howToImprove}
+                />
+              )
+            )}
+          </div>
+        );
+      })}
+      {(allOk || completed) && (
+        <p className="text-xs font-bold text-emerald-600 dark:text-emerald-400">
+          ¡Arquitectura de Automatización & Test Data aprobada!
+        </p>
+      )}
+    </div>
+  );
+}
+
+// =========================================================================
+// LAB 16 (Senior 4): Chaos Engineering, AI in QA & Release Readiness
+// =========================================================================
+export function ReleaseReadinessLab({ completed, onComplete, onOutcome }: LabProps) {
+  const cases = [
+    {
+      id: 'rr1',
+      title: '1. Release Candidate v4.2: p95 = 890ms (SLA < 400ms), 1 bug IDOR abierto en /api/users/:id, Flaky Rate = 14%. ¿Cuál es tu veredicto Go/No-Go?',
+      options: [
+        'GO directo a 100% de usuarios porque las pruebas unitarias pasaron',
+        'NO-GO: Bloquear release por la vulnerabilidad de seguridad (IDOR) y degradación grave del SLA p95; corregir y re-validar antes de liberar',
+        'Desactivar los monitores de p95 temporalmente durante el fin de semana',
+      ],
+      correct: 1,
+      correctNote: 'Correcto: una vulnerabilidad IDOR expone datos de otros clientes y duplicar el SLA p95 arriesga caída en producción; es un No-Go claro.',
+      wrongReasons: {
+        0: 'Pasar tests unitarios no mitiga una brecha de seguridad IDOR ni un colapso de latencia p95 en integración real.',
+        2: 'Apagar alertas o métricas de SLA para liberar a ciegas solo garantiza incidentes críticos sin visibilidad en producción.',
+      } as Record<number, string>,
+      howToImprove: 'En Release Governance, los blockers de seguridad (OWASP) y violaciones severas de SLA son criterios objetivos de No-Go.',
+    },
+    {
+      id: 'rr2',
+      title: '2. Chaos Engineering: Al simular la caída del caché Redis en Staging, toda la página de inicio devuelve error 500 en lugar de consultar la base de datos o mostrar catálogo degradado.',
+      options: [
+        'Ignorarlo porque "Redis casi nunca se cae"',
+        'Exigir mecanismo de fallback / Circuit Breaker y probar nuevamente la tolerancia a fallos antes de producción',
+        'Quitar Redis definitivamente del sistema',
+      ],
+      correct: 1,
+      correctNote: 'Correcto: el objetivo del Chaos Engineering es descubrir puntos únicos de falla y asegurar degradación elegante (graceful degradation).',
+      wrongReasons: {
+        0: 'Confiar en que "casi nunca falla" ignora el propósito del Chaos Testing: preparar el sistema para fallos inevitables de dependencias.',
+        2: 'Eliminar la caché destruiría el rendimiento normal; la solución arquitectónica es añadir fallback seguro cuando la caché no responde.',
+      } as Record<number, string>,
+      howToImprove: 'Diseña pruebas de resiliencia: pregunta siempre "¿qué ocurre con la experiencia del usuario si esta dependencia externa cae o tarda 5s?".',
+    },
+    {
+      id: 'rr3',
+      title: '3. Uso responsable de IA para acelerar QA en una empresa con datos reales de pacientes/clientes:',
+      options: [
+        'Pegar los payloads reales con nombres, tarjetas y correos de producción en un chat público para que genere tests',
+        'Usar datos sintéticos anonimizados para generar ideas de casos borde y siempre revisar manualmente cada aserción que produzca la IA',
+        'Dejar que la IA apruebe Pull Requests automáticamente sin revisión humana ni ejecución en CI',
+      ],
+      correct: 1,
+      correctNote: 'Correcto: la IA potencia la generación de escenarios borde y datos sintéticos, manteniendo privacidad (cero PII) y verificación crítica humana.',
+      wrongReasons: {
+        0: 'Enviar datos reales de clientes (PII/tarjetas) a herramientas externas viola privacidad, cumplimiento legal y seguridad corporativa.',
+        2: 'Aprobar PRs sin ejecución real en CI ni criterio humano genera falsa confianza (alucinaciones de cobertura).',
+      } as Record<number, string>,
+      howToImprove: 'Usa la IA como copiloto para ampliar matriz de casos borde con datos sintéticos, nunca con PII real ni reemplazando la validación determinística.',
+    },
+  ];
+
+  const [picks, setPicks] = useState<Record<string, number>>({});
+  const allOk = cases.every((c) => picks[c.id] === c.correct);
+
+  function choose(id: string, idx: number) {
+    const next = { ...picks, [id]: idx };
+    setPicks(next);
+    if (cases.every((c) => next[c.id] === c.correct)) {
+      onOutcome?.('excited');
+      onComplete();
+    } else if (cases.some((c) => next[c.id] !== undefined && next[c.id] !== c.correct)) {
+      onOutcome?.('sad');
+    } else {
+      onOutcome?.(null);
+    }
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 p-3 rounded-xl bg-slate-950 text-slate-100 text-xs font-mono">
+        <div>
+          <span className="text-slate-400 block text-[10px]">Latencia p95</span>
+          <span className="text-rose-400 font-bold">890 ms (SLA &lt;400)</span>
+        </div>
+        <div>
+          <span className="text-slate-400 block text-[10px]">Seguridad OWASP</span>
+          <span className="text-rose-400 font-bold">1 IDOR Blocker</span>
+        </div>
+        <div>
+          <span className="text-slate-400 block text-[10px]">Flaky Rate</span>
+          <span className="text-amber-400 font-bold">14% (Meta &lt;2%)</span>
+        </div>
+        <div>
+          <span className="text-slate-400 block text-[10px]">Chaos Redis</span>
+          <span className="text-rose-400 font-bold">HTTP 500 Sin Fallback</span>
+        </div>
+      </div>
+
+      {cases.map((c) => {
+        const picked = picks[c.id];
+        return (
+          <div
+            key={c.id}
+            className="p-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 space-y-2.5"
+          >
+            <p className="text-sm font-bold text-slate-900 dark:text-white">{c.title}</p>
+            <div className="space-y-1.5">
+              {c.options.map((opt, idx) => (
+                <button
+                  key={opt}
+                  type="button"
+                  onClick={() => choose(c.id, idx)}
+                  className={`w-full text-left p-2.5 rounded-lg text-xs border cursor-pointer transition ${
+                    picked === idx
+                      ? idx === c.correct
+                        ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-400 text-emerald-800 dark:text-emerald-200 font-semibold'
+                        : 'bg-rose-50 dark:bg-rose-950/50 border-rose-400 text-rose-800 dark:text-rose-200'
+                      : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 hover:border-indigo-400'
+                  }`}
+                >
+                  {opt}
+                </button>
+              ))}
+            </div>
+            {picked !== undefined && (
+              picked === c.correct ? (
+                <PracticeFeedback status="success" title="Criterio de Release Governance" message={c.correctNote} />
+              ) : (
+                <PracticeFeedback
+                  status="error"
+                  title="Decisión insegura para Producción"
+                  whyWrong={c.wrongReasons[picked]}
+                  howToImprove={c.howToImprove}
+                />
+              )
+            )}
+          </div>
+        );
+      })}
+      {(allOk || completed) && (
+        <p className="text-xs font-bold text-emerald-600 dark:text-emerald-400">
+          ¡Gobernanza de Release, Chaos & IA aprobada!
+        </p>
+      )}
+    </div>
+  );
+}

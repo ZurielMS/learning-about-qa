@@ -151,8 +151,8 @@ export function AuthView({ onAuthenticated, darkMode, onToggleDark }: AuthViewPr
     },
     {
       icon: FlaskConical,
-      title: '12 Laboratorios En Vivo',
-      desc: 'Bug Hunt, API Playground real, consola SQLite, inspector de selectores y simulador de carga.',
+      title: '16 Laboratorios En Vivo',
+      desc: 'Bug Hunt, API Playground real, Mocking de red, consola SQLite, Playwright, Chaos & Release Governance.',
     },
     {
       icon: Code2,

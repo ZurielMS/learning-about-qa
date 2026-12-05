@@ -2,18 +2,22 @@ import { CheckCircle2, FlaskConical } from 'lucide-react';
 import type { LabType, LevelId } from '../types/qa';
 import { KittyAvatar, KITTY_PROFILES } from './QaKittyCompanion';
 import {
+  ApiMockLab,
   ApiPlaygroundLab,
   BoundaryLab,
   BugHuntLab,
   ScenariosClassifierLab,
   SqlQaLab,
+  TestPyramidLab,
   UxAuditLab,
 } from './labs/FoundationAndMidLabs';
 import {
+  AutomationRoiLab,
   CicdDebuggerLab,
   LocatorLab,
   PerfSimulatorLab,
   PlaywrightBuilderLab,
+  ReleaseReadinessLab,
   SecurityAuditLab,
   SeniorDecisionLab,
 } from './labs/AutomationAndSeniorLabs';
@@ -55,24 +59,32 @@ export function InteractiveLabs({
         return <BoundaryLab completed={completed} onComplete={onComplete} onOutcome={onOutcome} />;
       case 'bug-hunt':
         return <BugHuntLab completed={completed} onComplete={onComplete} onOutcome={onOutcome} />;
+      case 'test-pyramid-lab':
+        return <TestPyramidLab completed={completed} onComplete={onComplete} onOutcome={onOutcome} />;
       case 'ux-audit':
         return <UxAuditLab completed={completed} onComplete={onComplete} onOutcome={onOutcome} />;
       case 'api-playground':
         return <ApiPlaygroundLab completed={completed} onComplete={onComplete} onOutcome={onOutcome} />;
       case 'sql-lab':
         return <SqlQaLab completed={completed} onComplete={onComplete} onOutcome={onOutcome} />;
+      case 'api-mock-lab':
+        return <ApiMockLab completed={completed} onComplete={onComplete} onOutcome={onOutcome} />;
       case 'locator-lab':
         return <LocatorLab completed={completed} onComplete={onComplete} onOutcome={onOutcome} />;
       case 'playwright-builder':
         return <PlaywrightBuilderLab completed={completed} onComplete={onComplete} onOutcome={onOutcome} />;
       case 'cicd-debugger':
         return <CicdDebuggerLab completed={completed} onComplete={onComplete} onOutcome={onOutcome} />;
+      case 'automation-roi-lab':
+        return <AutomationRoiLab completed={completed} onComplete={onComplete} onOutcome={onOutcome} />;
       case 'perf-simulator':
         return <PerfSimulatorLab completed={completed} onComplete={onComplete} onOutcome={onOutcome} />;
       case 'security-audit':
         return <SecurityAuditLab completed={completed} onComplete={onComplete} onOutcome={onOutcome} />;
       case 'senior-decision':
         return <SeniorDecisionLab completed={completed} onComplete={onComplete} onOutcome={onOutcome} />;
+      case 'release-readiness-lab':
+        return <ReleaseReadinessLab completed={completed} onComplete={onComplete} onOutcome={onOutcome} />;
     }
   }
 
