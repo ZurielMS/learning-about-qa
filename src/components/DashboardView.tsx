@@ -12,6 +12,7 @@ import {
 import { LESSONS, LEVELS } from '../data/curriculum';
 import { getLevelStatusMap } from '../lib/progression';
 import type { Lesson, LessonProgress, LevelId, User } from '../types/qa';
+import { KittySquadPanel } from './QaKittyCompanion';
 
 interface DashboardViewProps {
   user: User;
@@ -187,6 +188,14 @@ export function DashboardView({
           </span>
         </div>
       )}
+
+      {/* Kitty QA Companions Trail */}
+      <KittySquadPanel
+        levelStatusMap={levelStatusMap}
+        overallPercent={overallPercent}
+        completedLessons={completedLessons}
+        totalLessons={totalLessons}
+      />
 
       {/* 4 Levels Grid */}
       <section className="space-y-4">

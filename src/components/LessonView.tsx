@@ -22,6 +22,7 @@ import { getLevelStatusMap } from '../lib/progression';
 import type { Lesson, LessonProgress } from '../types/qa';
 import { InteractiveLabs } from './InteractiveLabs';
 import { PracticeFeedback } from './PracticeFeedback';
+import { LessonKittyBuddy } from './QaKittyCompanion';
 
 interface LessonViewProps {
   lesson: Lesson;
@@ -138,18 +139,27 @@ export function LessonView({
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={() => onUpdateProgress(lesson.id, { completed: !isCompleted })}
-            className={`px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2 transition shrink-0 cursor-pointer ${
-              isCompleted
-                ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-md shadow-emerald-500/20'
-                : 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:opacity-90'
-            }`}
-          >
-            <CheckCircle2 className="h-4 w-4" />
-            {isCompleted ? 'Lección Completada' : 'Marcar como Completada'}
-          </button>
+          <div className="flex flex-col sm:items-end gap-3 shrink-0">
+            <button
+              type="button"
+              onClick={() => onUpdateProgress(lesson.id, { completed: !isCompleted })}
+              className={`px-4 py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition shrink-0 cursor-pointer ${
+                isCompleted
+                  ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-md shadow-emerald-500/20'
+                  : 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:opacity-90'
+              }`}
+            >
+              <CheckCircle2 className="h-4 w-4" />
+              {isCompleted ? 'Lección Completada' : 'Marcar como Completada'}
+            </button>
+
+            <LessonKittyBuddy
+              level={lesson.level}
+              isCompleted={isCompleted}
+              isExerciseDone={isExerciseDone}
+              hasQuizErrors={quizSubmitted && quizCorrectCount < lesson.quiz.length}
+            />
+          </div>
         </div>
 
         {/* Objectives */}

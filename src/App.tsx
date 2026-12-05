@@ -23,6 +23,7 @@ import type { Lesson, LessonProgress, User } from './types/qa';
 import { AuthView } from './components/AuthView';
 import { DashboardView } from './components/DashboardView';
 import { LessonView } from './components/LessonView';
+import { SidebarKittyBadge } from './components/QaKittyCompanion';
 import { ToolsCatalog } from './components/ToolsCatalog';
 
 type ActiveTab = 'dashboard' | 'lesson' | 'tools';
@@ -223,6 +224,7 @@ export function App() {
 
       {/* User Footer */}
       <div className="p-4 border-t border-slate-200 dark:border-slate-800 space-y-3">
+        <SidebarKittyBadge levelStatusMap={levelStatusMap} percent={percent} />
         <div className="flex items-center justify-between text-xs">
           <span className="font-semibold text-slate-600 dark:text-slate-400">Progreso global</span>
           <span className="font-extrabold text-indigo-600 dark:text-indigo-400">{percent}%</span>

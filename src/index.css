@@ -18,3 +18,126 @@
     font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
   }
 }
+
+@keyframes kitty-bob {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes kitty-tail {
+  0%, 100% {
+    transform: rotate(-8deg);
+  }
+  50% {
+    transform: rotate(12deg);
+  }
+}
+
+@keyframes kitty-ear {
+  0%, 88%, 100% {
+    transform: rotate(0deg);
+  }
+  92% {
+    transform: rotate(-8deg);
+  }
+  96% {
+    transform: rotate(4deg);
+  }
+}
+
+@keyframes kitty-blink {
+  0%, 44%, 48%, 100% {
+    transform: scaleY(1);
+  }
+  46% {
+    transform: scaleY(0.1);
+  }
+}
+
+@keyframes kitty-purr {
+  0%, 100% {
+    transform: scale(1) rotate(0deg);
+  }
+  25% {
+    transform: scale(1.07) rotate(-3deg);
+  }
+  75% {
+    transform: scale(1.07) rotate(3deg);
+  }
+}
+
+@keyframes kitty-float-up {
+  0% {
+    opacity: 0;
+    transform: translateY(6px) scale(0.75);
+  }
+  25% {
+    opacity: 1;
+    transform: translateY(-4px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-22px) scale(1.1);
+  }
+}
+
+@keyframes kitty-zzz {
+  0%, 100% {
+    opacity: 0.35;
+    transform: translate(0, 0) scale(0.9);
+  }
+  50% {
+    opacity: 1;
+    transform: translate(3px, -5px) scale(1.08);
+  }
+}
+
+.animate-kitty-bob {
+  animation: kitty-bob 2.6s ease-in-out infinite;
+}
+
+.animate-kitty-tail {
+  transform-box: fill-box;
+  transform-origin: left bottom;
+  animation: kitty-tail 2.1s ease-in-out infinite;
+}
+
+.animate-kitty-ear {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  animation: kitty-ear 4.8s ease-in-out infinite;
+}
+
+.animate-kitty-blink {
+  transform-box: fill-box;
+  transform-origin: center center;
+  animation: kitty-blink 4.2s ease-in-out infinite;
+}
+
+.animate-kitty-purr {
+  animation: kitty-purr 0.45s ease-in-out;
+}
+
+.animate-kitty-float {
+  animation: kitty-float-up 1.1s ease-out forwards;
+}
+
+.animate-kitty-zzz {
+  animation: kitty-zzz 2.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-kitty-bob,
+  .animate-kitty-tail,
+  .animate-kitty-ear,
+  .animate-kitty-blink,
+  .animate-kitty-purr,
+  .animate-kitty-float,
+  .animate-kitty-zzz {
+    animation: none;
+  }
+}
